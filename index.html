@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Kim Chi Nails</title>
+<meta name="claude:search" content="Website tiệm nails (nail salon landing page) bằng tiếng Việt. Khi cuộn chuột, khung cảnh chân thực (ảnh render 3D) đi từ vỉa hè qua cửa vào trong tiệm, dừng ở bàn làm tay, ghế làm chân và kệ sơn, nơi khách chọn màu sơn. Bên dưới có lịch trống Tết 2027 bấm chọn giờ được, bảng giá, mẫu móng, form đặt lịch, giờ mở cửa. Tông hồng và đỏ mận.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Tiệm nails: sơn gel, nối móng, vẽ móng, chăm sóc chân. Dạo một vòng trong tiệm rồi đặt lịch.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Phudu:wght@600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="logo" href="#top">Kim Chi Nails</a>
+  <nav aria-label="Chính"><a href="#tet">Lịch Tết</a><a href="#gia">Bảng giá</a><a href="#mau">Mẫu móng</a><a href="#ghe">Ghé tiệm</a></nav>
+  <a class="btn" href="#dat">Đặt lịch</a>
+</header>
+
+<main id="top">
+<div class="tour" id="tour">
+  <div class="stage" aria-hidden="true"><canvas id="scene"></canvas></div>
+  <div class="steps">
+    <section class="step hero"><div class="card">
+      <h1>Mời bạn vào tiệm</h1>
+      <p>Sơn gel, nối móng, vẽ móng và chăm sóc chân. Cuộn xuống, cửa sẽ mở.</p>
+      <a class="btn" href="#tet">Xem lịch trống Tết</a>
+    </div></section>
+    <section class="step quiet" aria-hidden="true"></section>
+    <section class="step quiet" aria-hidden="true"></section>
+    <section class="step right"><div class="card">
+      <h2>Bàn làm tay</h2>
+      <p>Cắt da, tạo dáng, sơn gel hoặc nối móng. Mỗi bàn một thợ, làm cho bạn từ đầu đến cuối.</p>
+    </div></section>
+    <section class="step"><div class="card">
+      <h2>Ghế làm chân</h2>
+      <p>Ngả lưng, ngâm chân nước ấm, chà gót rồi sơn. Khoảng 45 phút cho một lần ngồi.</p>
+    </div></section>
+    <section class="step last"><div class="card">
+      <h2 id="pickh">Chọn màu của bạn</h2>
+      <div class="swatches" id="swatches" role="radiogroup" aria-labelledby="pickh"></div>
+      <p><b id="cname" aria-live="polite"></b> <span id="cnote"></span></p>
+      <a class="btn" href="#dat">Đặt lịch với màu này</a>
+    </div></section>
+  </div>
+</div>
+
+<section class="band red" id="tet">
+  <div class="in">
+    <h2>Lịch trống Tết</h2>
+    <p>Từ 25 đến 29 Tết. Bấm vào giờ bạn muốn, trang sẽ điền sẵn vào phần đặt lịch.</p>
+    <div id="days"></div>
+    <p class="key"><span aria-hidden="true">×</span> Không nhận khách <span class="gap" aria-hidden="true">Kín</span> Đã có người đặt</p>
+  </div>
+</section>
+
+<section class="band wine" id="gia">
+  <div class="in">
+    <h2>Bảng giá</h2>
+    <div class="prices" id="prices"></div>
+    <p class="small">Giá và thời gian làm là số mẫu, chờ tiệm xác nhận.</p>
+  </div>
+</section>
+
+<section id="mau" class="looks">
+  <div class="band blush"><div class="in"><h2>Mẫu móng</h2><p>Đưa mẫu bạn thích cho thợ xem, hoặc chọn một trong sáu mẫu này. Mẫu đầu tiên theo màu bạn vừa chọn.</p></div></div>
+  <div class="grid" id="looks"></div>
+</section>
+
+<section class="band pink" id="dat">
+  <div class="in two">
+    <div>
+      <h2>Đặt lịch</h2>
+      <p>Chọn dịch vụ và giờ bạn muốn đến. Tiệm sẽ gọi lại để xác nhận.</p>
+      <div class="chosen"><svg viewBox="0 0 100 160" aria-hidden="true"><path d="M50 4C76 4 88 52 88 96c0 34-12 58-38 58S12 130 12 96C12 52 24 4 50 4Z" fill="var(--pick)"/><path d="M34 34c-8 16-11 36-10 58" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="7" stroke-linecap="round"/></svg>
+      <p>Màu đang chọn<br><b id="cname2"></b><br><a href="#mau-son" id="again">Đổi màu khác</a></p></div>
+    </div>
+    <form id="form">
+      <label for="f-ten">Tên của bạn<input id="f-ten" name="ten" autocomplete="name" required></label>
+      <label for="f-dt">Số điện thoại<input id="f-dt" name="dienthoai" type="tel" inputmode="tel" autocomplete="tel" pattern="[0-9+ .]{8,16}" title="Nhập số điện thoại, từ 8 chữ số" required></label>
+      <label for="f-dv" class="wide">Dịch vụ<select id="f-dv" name="dichvu"></select></label>
+      <label for="f-ngay">Ngày<input id="f-ngay" name="ngay" type="date" required></label>
+      <label for="f-gio">Giờ<select id="f-gio" name="gio" required></select></label>
+      <label class="trap" for="f-web" aria-hidden="true">Để trống ô này<input id="f-web" name="website" tabindex="-1" autocomplete="off"></label>
+      <button class="btn wide" id="send">Gửi yêu cầu đặt lịch</button>
+      <p id="done" class="wide" role="status"></p>
+    </form>
+  </div>
+</section>
+
+<section class="band wine" id="ghe">
+  <div class="in two">
+    <div><h2>Ghé tiệm</h2><p class="big">19 Bùi Trung Lập<br>Gio Linh, Quảng Trị</p><p><a class="btn" href="https://www.google.com/maps/search/?api=1&amp;query=19+B%C3%B9i+Trung+L%E1%BA%ADp%2C+Gio+Linh%2C+Qu%E1%BA%A3ng+Tr%E1%BB%8B" target="_blank" rel="noopener">Chỉ đường</a></p></div>
+    <dl><div><dt>Điện thoại</dt><dd><a href="tel:0977389776">0977.389.776</a></dd></div><div><dt>Facebook</dt><dd>Phùng Kim Chi</dd></div><div><dt>25 đến 28 Tết</dt><dd>6h – 22h</dd></div><div><dt>29 Tết</dt><dd>6h – 12h</dd></div></dl>
+  </div>
+</section>
+</main>
+<footer class="wine"><span>Kim Chi Nails</span><small>Hình tiệm là phối cảnh minh họa. Mẫu ghế sofa: GlamVelvetSofa (Wayfair), cây: DiffuseTransmissionPlant (Khronos), CC BY 4.0.</small><a href="#top">Ra lại ngoài cửa</a></footer>
+<script src="page.js"></script>
+<script src="scene.js" defer></script>
+</body>
+</html>
