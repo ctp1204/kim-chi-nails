@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<title>Quản lý lịch đặt | Kim Chi Nails</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Phudu:wght@600;700&display=swap">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/admin/admin.css">
+</head>
+<body>
+<header>
+  <img src="/logo.svg" alt="Kim Chi Nails" width="841" height="290">
+  <div id="nut" hidden><button class="btn" id="them" type="button">Thêm lịch</button><button class="nhe" id="ra" type="button">Đăng xuất</button></div>
+</header>
+
+<main id="cua" hidden>
+  <form id="f-vao" class="hop">
+    <h1>Quản lý lịch đặt</h1>
+    <input type="text" name="username" value="kim-chi-nails" autocomplete="username" hidden>
+    <label for="mk">Mật khẩu<input id="mk" type="password" autocomplete="current-password" required></label>
+    <button class="btn" type="submit">Đăng nhập</button>
+    <p id="loi-vao" class="bao" role="alert"></p>
+  </form>
+</main>
+
+<main id="trong" hidden>
+  <div class="dau"><h1>Lịch đặt</h1><button class="nhe" id="tai" type="button">Tải lại</button></div>
+  <p id="tom"></p>
+  <input id="q" type="search" placeholder="Tìm tên hoặc số điện thoại" aria-label="Tìm tên hoặc số điện thoại" autocomplete="off">
+  <div id="loc" role="group" aria-label="Chọn khoảng ngày"></div>
+  <p id="tin" role="status" hidden></p>
+  <div id="ds"></div>
+  <p id="chan"></p>
+</main>
+
+<dialog id="d-lich" aria-labelledby="d-ten">
+  <form id="f-lich">
+    <h2 id="d-ten"></h2>
+    <p id="d-phu"></p>
+    <div id="khach">
+      <label for="l-ten">Tên khách<input id="l-ten" autocomplete="off"></label>
+      <label for="l-dt">Số điện thoại<input id="l-dt" type="tel" inputmode="tel" autocomplete="off" pattern="[0-9+ .]{8,16}" title="Nhập số điện thoại, từ 8 chữ số"></label>
+      <label for="l-dv">Dịch vụ<select id="l-dv"></select></label>
+      <label for="l-mau">Màu sơn<select id="l-mau"></select></label>
+    </div>
+    <div class="doi">
+      <label for="l-ngay">Ngày<input id="l-ngay" type="date" required></label>
+      <label for="l-gio">Giờ còn trống<select id="l-gio" required></select></label>
+    </div>
+    <p id="loi-lich" class="bao" role="alert"></p>
+    <div class="cuoi"><button class="nhe" type="button" data-dong>Đóng</button><button class="btn" id="l-luu" type="submit"></button></div>
+  </form>
+</dialog>
+
+<dialog id="d-huy" aria-labelledby="h-ten">
+  <form id="f-huy">
+    <h2 id="h-ten">Hủy lịch này?</h2>
+    <p id="h-phu"></p>
+    <p id="loi-huy" class="bao" role="alert"></p>
+    <div class="cuoi"><button class="nhe" type="button" data-dong>Giữ lại</button><button class="btn do" type="submit">Hủy lịch</button></div>
+  </form>
+</dialog>
+<script src="/admin/admin.js"></script>
+</body>
+</html>
