@@ -2,6 +2,7 @@
 // WebGL dùng độ sâu để dựng góc nhìn ở giữa hai khung, nên chuyển động liền mạch dù cuộn chậm.
 // Nếu trình duyệt không cho đọc tệp hình bằng fetch hoặc không có WebGL thì chỉ vẽ khung gần nhất (FLAT).
 (async () => {
+const VER = (document.currentScript?.src.match(/\?.*/) || [''])[0];   // số phiên bản lấy từ thẻ script trong index.html, để trình duyệt không trộn ảnh cũ với ảnh mới
 const canvas = document.getElementById('scene'), root = document.documentElement;
 const SETS = {
   l: {w: 1280, h: 720, seg: [14, 30, 20, 20, 16], cols: 10, cw: 480, ch: 270},   // màn hình ngang
@@ -25,7 +26,7 @@ const camera = (u, tall, asp) => {
 };
 
 // ---------- WebGL ----------
-const canFetch = await fetch('f/l-sau.webp').then(r => r.ok, () => false);
+const canFetch = await fetch('f/l-sau.webp' + VER).then(r => r.ok, () => false);
 const probe = document.createElement('canvas').getContext('webgl'), big = probe && probe.getParameter(probe.MAX_TEXTURE_SIZE) >= 4800; probe?.getExtension('WEBGL_lose_context')?.loseContext();
 const g = canFetch && big && canvas.getContext('webgl', {antialias: false, powerPreference: 'high-performance'});
 const FLAT = !g, c2 = FLAT && canvas.getContext('2d');
@@ -81,10 +82,10 @@ const open = k => {
   const order = [0]; let b = 0; for (const c of s.seg) order.push(b += c);
   for (const st of [6, 3, 1]) for (let i = 0; i < s.n; i += st) order.push(i);
   const q = [...new Set(order)]; let at = 0;
-  const next = () => { if (at < q.length) { const i = q[at++]; s.img[i] = picture(`f/${k}${String(i).padStart(3, '0')}.webp`, next); } };
-  single(s, 'depth', `f/${k}-sau.webp`);
+  const next = () => { if (at < q.length) { const i = q[at++]; s.img[i] = picture(`f/${k}${String(i).padStart(3, '0')}.webp${VER}`, next); } };
+  single(s, 'depth', `f/${k}-sau.webp${VER}`);
   for (let i = 0; i < 6; i++) next();
-  single(s, 'tint', `f/${k}-mau.webp`);
+  single(s, 'tint', `f/${k}-mau.webp${VER}`);
   return s;
 };
 // Giải mã ở luồng nền, mỗi nhịp vẽ chỉ đưa một khung vào bộ nhớ đồ họa
