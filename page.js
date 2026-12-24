@@ -2,6 +2,8 @@
 // ---------- Nội dung: sửa ở đây ----------
 // Link ứng dụng web của Google Sheet (kết thúc bằng /exec). Để trống thì trang chạy ở chế độ xem thử, không gửi đi đâu.
 const BOOKING_URL = window.BOOKING_URL || 'https://script.google.com/macros/s/AKfycbwNbD9SMg-M-ZR15i9jLV4gH7umGihhBhghE4cdMlijbsVny02ArhvCYYdGDxYeJ34J/exec';
+// Máy chủ của trang /admin (giống ADMIN_URL trong admin/admin.js). Chỉ dùng khi máy này đã đăng nhập /admin, để hiện tên khách ở ô Kín.
+const ADMIN_URL = 'https://script.google.com/macros/s/AKfycbzTL6bqq2jOvFxJd5AOBQOnvzbEvrwYzrVELBFtNcwTK2RmWYsR-2yiyXj51KyM5AywIQ/exec';
 const PHONE = '0977.389.776';
 const COLORS = [
   ['Đỏ mận chín', '#a50f2d', 'hợp với da ngăm, sang và ấm.'],
@@ -86,13 +88,14 @@ const hours = want => {
   mark();
 };
 const drawDays = () => {
+  hideTip();
   $('days').replaceChildren(...plan.lich.filter(x => x.gio.length && /Tết/.test(x.ten)).map(x => {
     const row = document.createElement('div'), h3 = document.createElement('h3'), small = document.createElement('small'), slots = document.createElement('div');
     row.className = 'day'; slots.className = 'slots'; h3.textContent = x.ten; small.textContent = x.ngay.split('-').reverse().join('/'); h3.append(small);
     for (const h of [...new Set([...TET_HOURS, ...x.gio])].sort((a, b) => parseInt(a) - parseInt(b))) {
       const open = x.gio.includes(h) && !past(x.ngay, h), full = open && taken(x.ngay, h), e = document.createElement(open && !full ? 'button' : 'span'), name = h.replace(':00', 'h').replace(':', 'h');
       if (open && !full) { e.type = 'button'; e.dataset.d = x.ngay; e.dataset.h = h; e.setAttribute('aria-label', `${x.ten}, ${name}`); e.textContent = name; }
-      else { e.setAttribute('role', 'img'); e.setAttribute('aria-label', `${name}, ${full ? 'đã có người đặt' : 'không nhận khách'}`); e.textContent = full ? 'Kín' : '×'; if (full) e.className = 'full'; }
+      else { e.setAttribute('role', 'img'); e.setAttribute('aria-label', `${name}, ${full ? 'đã có người đặt' : 'không nhận khách'}`); e.textContent = full ? 'Kín' : '×'; if (full) { e.className = 'full'; e.dataset.d = x.ngay; e.dataset.h = h; e.tabIndex = 0; } }
       slots.append(e);
     }
     row.append(h3, slots); return row;
@@ -101,17 +104,47 @@ const drawDays = () => {
 };
 const apply = t => { if (!t || !Array.isArray(t.lich) || !Array.isArray(t.thuong)) return; plan = {thuong: t.thuong, lich: t.lich, kin: t.kin || {}, den: t.den || ''}; $('f-ngay').max = plan.den; drawDays(); hours(); };
 
-const call = async (body) => {
+const call = async (body, url = BOOKING_URL) => {
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 30000);
   // Gửi dạng text/plain để trình duyệt không hỏi trước (Apps Script không trả lời kiểu hỏi đó)
-  try { return await (await fetch(BOOKING_URL, body ? {method: 'POST', body: JSON.stringify(body), headers: {'Content-Type': 'text/plain;charset=utf-8'}, signal: stop.signal} : {signal: stop.signal})).json(); }
+  try { return await (await fetch(url, body ? {method: 'POST', body: JSON.stringify(body), headers: {'Content-Type': 'text/plain;charset=utf-8'}, signal: stop.signal} : {signal: stop.signal})).json(); }
   finally { clearTimeout(timer); }
 };
 // Bản xem thử trên claude.ai chặn mọi kết nối ra ngoài: khi đó nói rõ là lịch chưa được gửi
 let blocked = false;
 document.addEventListener('securitypolicyviolation', e => { if (/^connect-src|^default-src/.test(e.effectiveDirective) && BOOKING_URL.startsWith(new URL(e.blockedURI, location.href).origin)) blocked = true; });
 let seen = 0;
-const refresh = async () => { if (!BOOKING_URL || Date.now() - seen < 20000) return; seen = Date.now(); try { const t = await call(); if (t.ok) apply(t); } catch { /* giữ giờ mặc định, máy chủ vẫn kiểm tra lại khi gửi */ } };
+const refresh = async () => { if (!BOOKING_URL || Date.now() - seen < 20000) return; seen = Date.now(); loadGuests(); try { const t = await call(); if (t.ok) apply(t); } catch { /* giữ giờ mặc định, máy chủ vẫn kiểm tra lại khi gửi */ } };
+
+// ---------- Popup ở ô Kín ----------
+// Tên khách là thông tin riêng: chỉ máy đã đăng nhập /admin mới tải và thấy tên, khách khác chỉ thấy giờ này đã có người đặt
+let guests = null, shown = null;   // null: khách thường, 'cho': đang tải, 'het': cần đăng nhập lại, mảng: danh sách lịch
+const loadGuests = async () => {
+  let the = ''; try { the = localStorage.getItem('kim-chi-admin'); } catch { /* trình duyệt chặn lưu trữ */ }
+  if (!the) { guests = null; return; }
+  if (!Array.isArray(guests)) guests = 'cho';
+  try { const t = await call({viec: 'xem', the}, ADMIN_URL); guests = t.ok ? t.lich.filter(x => !/huy/i.test(x.tt.normalize('NFD').replace(/[\u0300-\u036f]/g, ''))) : t.loi === 'het_phien' ? 'het' : null; } catch { if (guests === 'cho') guests = null; }
+  if (shown) showTip(shown);
+};
+const tip = document.body.appendChild(Object.assign(document.createElement('div'), {id: 'tip', role: 'tooltip'}));
+const line = (tag, text, cls = '') => Object.assign(document.createElement(tag), {textContent: text, className: cls});   // tên do khách tự gõ nên chỉ đưa vào bằng textContent
+const showTip = e => {
+  const {d, h} = e.dataset, who = Array.isArray(guests) ? guests.filter(x => x.ngay === d && x.gio === h) : [];
+  const note = who.length ? [] : guests === 'cho' ? ['Đang tải tên khách…'] : guests === 'het' ? ['Đã có khách đặt', 'Đăng nhập lại trang quản lý để xem tên.'] : ['Đã có khách đặt', 'Bạn chọn giờ khác nhé.'];
+  tip.replaceChildren(...who.map(x => {
+    const row = line('div', '', 'who'), nail = line('i', ''), text = line('div', '');
+    nail.style.background = COLORS.find(([n]) => n === x.mau)?.[1] || '#f59fb4';
+    text.append(line('b', x.ten), line('span', [x.dv, x.mau && 'màu ' + x.mau].filter(Boolean).join(', '))); row.append(nail, text); return row;
+  }), ...note.map((t, i) => line(i ? 'span' : 'b', t)));
+  const r = e.getBoundingClientRect(), w = tip.offsetWidth, t = tip.offsetHeight, mid = r.left + r.width / 2, left = Math.min(Math.max(12, mid - w / 2), document.documentElement.clientWidth - w - 12), below = r.top - t - 14 < 72;   // 72: chừa thanh đầu trang
+  tip.style.left = left + scrollX + 'px'; tip.style.top = (below ? r.bottom + 14 : r.top - t - 14) + scrollY + 'px'; tip.style.setProperty('--x', mid - left + 'px');
+  tip.className = below ? 'on below' : 'on'; shown = e; e.setAttribute('aria-describedby', 'tip');
+};
+const hideTip = () => { shown?.removeAttribute('aria-describedby'); shown = null; tip.classList.remove('on'); };
+for (const on of ['mouseover', 'focusin']) $('days').addEventListener(on, e => { const f = e.target.closest('.full'); if (f) showTip(f); });
+for (const off of ['mouseout', 'focusout']) $('days').addEventListener(off, hideTip);
+addEventListener('keydown', e => e.key === 'Escape' && hideTip());
+addEventListener('resize', hideTip);
 
 $('f-ngay').min = vn().day; $('f-ngay').value = vn(Date.now() + 864e5).day;
 drawDays(); hours(); refresh();
