@@ -89,22 +89,25 @@ const open = k => {
   return s;
 };
 // Giải mã ở luồng nền, mỗi nhịp vẽ chỉ đưa một khung vào bộ nhớ đồ họa
-const feed = f => {
+const feed = (f, st) => {   // st: bước nhảy giữa các khung cần nạp, lớn hơn 1 khi đang lướt nhanh
   const s = set;
   if (s.ready.length) { s.ready.sort((a, b) => Math.abs(a.i - f) - Math.abs(b.i - f)); const {i, b} = s.ready.shift(); if (!s.tex.has(i)) s.tex.set(i, texture(b)); b.close?.(); s.busy.delete(i); }
-  for (const [i, t] of s.tex) if (s.tex.size > REACH * 2 + 4 && Math.abs(i - f) > REACH + 2) { g && g.deleteTexture(t); s.tex.delete(i); }
-  const c = Math.round(f);
-  for (let d = 0; d <= REACH && s.busy.size < 5; d++) for (const i of dir > 0 ? [c + d, c - d] : [c - d, c + d]) if (s.img[i]?.ok && !s.tex.has(i) && !s.busy.has(i)) { s.busy.add(i); bitmap(s.img[i]).then(b => { s.ready.push({i, b}); wake(); }, () => s.busy.delete(i)); }
+  for (const [i, t] of s.tex) if (s.tex.size > REACH * 2 + 4 && Math.abs(i - f) > REACH * st + 2) { g && g.deleteTexture(t); s.tex.delete(i); }
+  const c = Math.round(f / st) * st;
+  for (let d = 0; d <= REACH && s.busy.size < 5; d++) for (const i of st > 1 ? [c + d * st * dir] : dir > 0 ? [c + d, c - d] : [c - d, c + d]) if (s.img[i]?.ok && !s.tex.has(i) && !s.busy.has(i)) { s.busy.add(i); bitmap(s.img[i]).then(b => { s.ready.push({i, b}); wake(); }, () => s.busy.delete(i)); }
   return s.ready.length > 0;
 };
 const index = u => { const i = Math.min(4, u | 0); let b = 0; for (let k = 0; k < i; k++) b += set.seg[k]; return b + (u - i) * set.seg[i]; };
 const at = i => i === 5 && innerWidth > 760 && innerWidth <= 1100 ? .5 : FOCUS[i];   // màn vừa: đẩy bảng móng sang phải, tránh khung chữ
 
 const draw = () => {
-  const s = set, f = index(cur), more = feed(f); if (!s.tex.size || !(FLAT || s.depth)) return more;
+  const s = set, f = index(cur), fast = Math.abs(index(goal) - f) > 3, more = feed(f, fast ? 2 : 1); if (!s.tex.size || !(FLAT || s.depth)) return more;
   let a = -1, b = -1; for (const i of s.tex.keys()) { if (i <= f && i > a) a = i; if (i >= f && (b < 0 || i < b)) b = i; }
   if (a < 0) a = b; if (b < 0) b = a;
-  const c = camera(cur, s.tall, s.asp), t = a === b ? 1 : clamp((cur - s.u[a]) / (s.u[b] - s.u[a]), 0, 1);
+  let c = camera(cur, s.tall, s.asp);
+  // Chỉ dựng góc nhìn ở giữa khi có đủ hai khung liền nhau. Thiếu thì vẽ nguyên khung gần nhất: kéo giãn từ khung ở xa sẽ làm rách người và cây
+  if (b - a > 1 || Math.abs(f - a) > 1) { a = b = Math.abs(f - a) < Math.abs(b - f) ? a : b; c = s.cam[a]; }
+  const t = a === b ? 1 : clamp((cur - s.u[a]) / (s.u[b] - s.u[a]), 0, 1);
   const z = Math.max(W / s.w, H / s.h), w = s.w * z, h = s.h * z, i = Math.min(4, cur | 0);
   const fx = s.tall ? .5 : at(i) + (at(i + 1) - at(i)) * ease(cur - i), x = clamp(W / 2 - fx * w, W - w, 0), y = (H - h) / 2;
   if (FLAT) {

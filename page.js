@@ -39,6 +39,31 @@ const $ = id => document.getElementById(id);
 $('prices').innerHTML = PRICES.map(([g, r]) => `<div><h3>${g}</h3><ul>${r.map(([n, t, p]) => `<li><span>${n}</span><b>${p}</b><small>${t}</small></li>`).join('')}</ul></div>`).join('');
 $('f-dv').innerHTML = PRICES.map(([g, r]) => `<optgroup label="${g}">${r.map(([n, , p]) => `<option${n === 'Sơn gel tay' ? ' selected' : ''} value="${n}">${n}, ${p}</option>`).join('')}</optgroup>`).join('');
 
+// ---------- Cuộn mượt ----------
+// Tự cuộn thay cho scroll-behavior của trình duyệt: kiểu đó cuộn quãng nào cũng xong trong chưa tới 1 giây, lướt qua đoạn 3D rất gắt
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+let gliding = 0;
+const stopGlide = () => { cancelAnimationFrame(gliding); gliding = 0; };
+const glide = (el, end, then) => {
+  stopGlide();
+  const goal = () => { const r = el.getBoundingClientRect(); return Math.min(document.documentElement.scrollHeight - innerHeight, Math.max(0, scrollY + (end ? r.bottom - innerHeight : r.top - 64))); };   // 64: chừa thanh đầu trang
+  const from = scrollY, ms = still.matches ? 0 : Math.min(1800, 420 + Math.abs(goal() - from) * .2), t0 = performance.now();
+  const step = now => {
+    const t = ms ? Math.min(1, Math.max(0, now - t0) / ms) : 1, k = t < .5 ? 2 * t * t : 1 - 2 * (1 - t) ** 2;
+    scrollTo(0, from + (goal() - from) * k);
+    if (t < 1) gliding = requestAnimationFrame(step); else { gliding = 0; then?.(); }
+  };
+  gliding = requestAnimationFrame(step);
+};
+// Khách tự cuộn hoặc chạm vào trang thì nhường ngay
+for (const e of ['wheel', 'touchstart', 'pointerdown', 'keydown']) addEventListener(e, stopGlide, {passive: true});
+document.addEventListener('click', e => {
+  const a = e.target.closest?.('a[href^="#"]'); if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  const el = document.getElementById(a.hash.slice(1)); if (!el) return;
+  e.preventDefault(); try { if (location.hash !== a.hash) history.pushState(null, '', a.hash); } catch { /* khung xem thử không cho đổi địa chỉ */ }
+  glide(el, false, () => { if (!el.hasAttribute('tabindex')) { el.tabIndex = -1; el.style.outline = 'none'; } el.focus({preventScroll: true}); });   // để phím Tab đi tiếp từ mục vừa tới
+});
+
 // ---------- Chọn màu ----------
 $('swatches').innerHTML = COLORS.map(([n, c], i) => `<label style="--c:${c}" title="${n}"><input type="radio" name="mauson" id="mau-${i}" value="${i}" aria-label="${n}"${i ? '' : ' checked'}></label>`).join('');
 const pick = i => {
@@ -52,8 +77,7 @@ $('swatches').addEventListener('change', e => pick(+e.target.value));
 pick(0);
 $('again').addEventListener('click', e => {
   e.preventDefault();
-  document.querySelector('.step.last').scrollIntoView({block: 'end'});
-  $('swatches').querySelector(':checked').focus({preventScroll: true});
+  glide(document.querySelector('.step.last'), true, () => $('swatches').querySelector(':checked').focus({preventScroll: true}));
 });
 
 // ---------- Mẫu móng ----------
@@ -153,7 +177,7 @@ document.addEventListener('visibilitychange', () => document.hidden || refresh()
 $('days').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   $('f-ngay').value = b.dataset.d; hours(b.dataset.h); say('');
-  $('dat').scrollIntoView(); $('f-ten').focus({preventScroll: true});
+  glide($('dat'), false, () => $('f-ten').focus({preventScroll: true}));
 });
 $('f-ngay').addEventListener('change', () => { hours(); say(''); });
 $('f-gio').addEventListener('change', mark);
