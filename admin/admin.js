@@ -3,7 +3,7 @@
 const ADMIN_URL = 'https://script.google.com/macros/s/AKfycbzTL6bqq2jOvFxJd5AOBQOnvzbEvrwYzrVELBFtNcwTK2RmWYsR-2yiyXj51KyM5AywIQ/exec';
 // Cổng đặt lịch của trang chủ, giống BOOKING_URL trong page.js: cho biết giờ nào còn trống và nhận lịch mới
 const BOOKING_URL = 'https://script.google.com/macros/s/AKfycbwNbD9SMg-M-ZR15i9jLV4gH7umGihhBhghE4cdMlijbsVny02ArhvCYYdGDxYeJ34J/exec';
-// Giữ giống COLORS và PRICES trong page.js
+// Giữ giống COLORS và SERVICES trong page.js
 const MAU = {'Đỏ mận chín': '#a50f2d', 'Cam san hô': '#ff6148', 'Hồng sen': '#ea4c89', 'Hồng sữa': '#f7c4c6', 'Vàng mai': '#f5b301', 'Xanh cốm': '#a9c56c', 'Xanh men sứ': '#2c5fa8', 'Nâu cà phê': '#5a3022'};
 const DICH_VU = ['Cắt da, dưỡng móng', 'Sơn gel tay', 'Nối móng gel', 'Ngâm chân, chà gót', 'Sơn gel chân', 'Combo tay và chân', 'Vẽ móng', 'Mắt mèo, tráng gương', 'Tháo gel', 'Sửa một móng gãy'];
 

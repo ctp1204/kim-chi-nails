@@ -3,8 +3,8 @@
 // Nếu trình duyệt không cho đọc tệp hình bằng fetch hoặc không có WebGL thì chỉ vẽ khung gần nhất (FLAT).
 (async () => {
 const VER = (document.currentScript?.src.match(/\?.*/) || [''])[0];   // số phiên bản lấy từ thẻ script trong index.html, để trình duyệt không trộn ảnh cũ với ảnh mới
-const canvas = document.getElementById('scene'), root = document.documentElement, tv = document.getElementById('tv');
-canvas.after(tv);                                      // khung video nhạc rời thẻ chữ, sang nằm trên màn hình iMac
+const canvas = document.getElementById('scene'), root = document.documentElement, tv = document.getElementById('tv'), desk = document.createElement('div');
+desk.id = 'desk'; desk.append(tv); canvas.after(desk);   // màn hình MacBook: hình nền, bên trong là khung video nhạc dời từ thẻ chữ sang
 const lost = () => { root.classList.add('nogl'); dispatchEvent(new Event('scenelost')); };
 const SETS = {
   l: {w: 1280, h: 720, seg: [14, 30, 20, 20, 16], cols: 10, cw: 480, ch: 270},   // màn hình ngang
@@ -12,8 +12,8 @@ const SETS = {
 };
 const INV = 1 / .35;                                   // nghịch đảo độ sâu lớn nhất trong bản đồ
 const FOCUS = [.64, .5, .5, .42, .6, .66];             // điểm giữ lại khi ảnh ngang bị cắt hai bên
-const NAILS = /*BOX*/{l: [0.43372, 0.88628, 0.2762, 0.55762], p: [0.09397, 0.90602, 0.23162, 0.39242]}/*END*/;
-const STOPS = [0, 1, 2, 3, 4, 4.75, 5];                // chỗ dừng trên đường đi ứng với từng mục .step trong index.html: mục nhạc xuân dừng trước iMac
+const NAILS = /*BOX*/{l: [0.43372, 0.88628, 0.1762, 0.45762], p: [0.09397, 0.90602, 0.23162, 0.39242]}/*END*/;
+const STOPS = [0, 1, 2, 3, 4, 4.75, 5];                // chỗ dừng trên đường đi ứng với từng mục .step trong index.html: mục nhạc xuân dừng trước MacBook
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), steps = [...document.querySelectorAll('.step')];
 const ease = v => v * v * (3 - 2 * v), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), sm = (a, b, v) => ease(clamp((v - a) / (b - a), 0, 1));
 
@@ -25,7 +25,7 @@ const camera = (u, tall, asp) => {
   const p = spline(0, u), q = spline(1, u), i = Math.min(4, u | 0), f = sm(0, 1, u - i), a = K[i], b = K[i + 1];
   if (tall) { if (u < 1) p[2] += (1 - u) * 1.2; p[2] += sm(4, 5, u) * .42; }
   const d = norm(q.map((v, k) => v - p[k])), r = norm(cross(d, [0, 1, 0])), up = cross(r, d);
-  return {p, m: [...r, ...up, -d[0], -d[1], -d[2]], k: [.5 / Math.tan((tall ? 66 : 46) * Math.PI / 360), tall ? 0 : -(a[2] + (b[2] - a[2]) * f) * asp, tall ? -(a[3] + (b[3] - a[3]) * f) : 0]};
+  return {p, m: [...r, ...up, -d[0], -d[1], -d[2]], k: [.5 / Math.tan((tall ? 66 : 46) * Math.PI / 360), tall ? 0 : -(a[2] + (b[2] - a[2]) * f) * asp, tall ? -(a[3] + (b[3] - a[3]) * f) : -.1 * sm(4.75, 5, u)]};   // .1: tới bảng màu thì hình ngang nâng lên, để thấy trọn logo trước quầy
 };
 
 // ---------- WebGL ----------
@@ -103,14 +103,14 @@ const feed = (f, st) => {   // st: bước nhảy giữa các khung cần nạp,
 const index = u => { const i = Math.min(4, u | 0); let b = 0; for (let k = 0; k < i; k++) b += set.seg[k]; return b + (u - i) * set.seg[i]; };
 const at = i => i === 5 && innerWidth > 760 && innerWidth <= 1100 ? .5 : FOCUS[i];   // màn vừa: đẩy bảng móng sang phải, tránh khung chữ
 
-// ---------- Lớp sống động trên cảnh: khói hương, đèn nháy và video trên màn hình iMac ----------
+// ---------- Lớp sống động trên cảnh: khói hương, đèn nháy và video trên màn hình MacBook ----------
 // Toạ độ trong cảnh gốc -> điểm ảnh trên canvas. c: máy quay của hình đang vẽ, x y w h: chỗ đặt hình trên màn
 const placer = (s, c, x, y, w, h) => P => { const d = P.map((v, k) => v - c.p[k]), q = [0, 1, 2].map(k => d[0] * c.m[k * 3] + d[1] * c.m[k * 3 + 1] + d[2] * c.m[k * 3 + 2]), z = -q[2]; return [x + ((q[0] / z * c.k[0] - c.k[1]) / s.asp + .5) * w, y + (.5 - q[1] / z * c.k[0] + c.k[2]) * h, z]; };
 const shown = (seen, f) => { const i = f | 0, a = +seen[i] || 0, b = +(seen[i + 1] ?? seen[i]) || 0; return (a + (b - a) * (f - i)) / 9; };   // seen: từng khung thấy rõ tới đâu, 0 đến 9
 
 // Khói: lớp vẽ nhỏ bám theo đầu ba nén hương ở bàn thờ Ông Địa
-const ALTAR = {tips: [[-3.663, 0.579, -11.991], [-3.645, 0.592, -11.984], [-3.627, 0.576, -11.991]], fires: [[-3.751, 0.43, -11.997], [-3.539, 0.43, -11.997], [-3.994, 0.387, -12.004], [-3.296, 0.387, -12.004]], glints: [[-3.645, 1.088, -12.231], [-4.122, 0.87, -12.029], [-3.168, 0.87, -12.029], [-3.994, 0.669, -12.103], [-3.632, 0.384, -11.988]]};   // toạ độ trong cảnh gốc
-const SEEN = {l: '00000000000169900000999996000509999999999999999999999999999999999999999999990000000000000000000000000', p: '00000000003990001999800619999999999999999999990000000999000000000000000000000'};   // từng khung thấy làn khói rõ tới đâu, 0 đến 9: cửa, cây, người có thể che
+const ALTAR = {tips: [[-3.346, 0.859, -11.168], [-3.318, 0.879, -11.164], [-3.294, 0.855, -11.18]], fires: [[-3.476, 0.638, -11.15], [-3.168, 0.638, -11.215], [-3.831, 0.574, -11.085], [-2.817, 0.574, -11.301]], glints: [[-3.394, 1.615, -11.522], [-4.024, 1.291, -11.082], [-2.639, 1.291, -11.376], [-3.861, 0.993, -11.229], [-3.3, 0.57, -11.174]]};   // toạ độ trong cảnh gốc
+const SEEN = {l: '00000258999999000009999990006099999999999999999999999999999999999999999999990000000000000000000000000', p: '00000269999900009999005199999999999999999999990000009999000000000000000000000'};   // từng khung thấy làn khói rõ tới đâu, 0 đến 9: cửa, cây, người có thể che
 const PM = 500, TALL = 450, WIDE = 360, FW = 520, FH = 620, FX = 260, FY = 480;   // số điểm vẽ cho một mét, độ cao và độ xoè của khói, khổ lớp vẽ, chỗ đặt đầu nén hương giữa
 const fog = document.createElement('canvas'), ink = fog.getContext('2d'); fog.width = FW; fog.height = FH;
 fog.style.cssText = `position:absolute;left:0;top:0;width:${FW}px;height:${FH}px;transform-origin:0 0;pointer-events:none;visibility:hidden`; canvas.after(fog);
@@ -175,24 +175,28 @@ const lampAt = (s, c, f, to, h) => {   // m1: một mét dài bao nhiêu điểm
   lamp.style.visibility = lit.length ? 'visible' : 'hidden'; blink(calm.matches ? null : performance.now() / 1000);
 };
 
-// iMac ở quầy có sẵn trong hình. Khung video YouTube (#tv, page.js lo phần phát) được dán đúng vào bốn góc màn hình
-const SCREEN = [[0.888, 1.794, -10.66], [1.72, 1.794, -10.357], [1.705, 1.298, -10.316], [0.873, 1.298, -10.619]];   // bốn góc màn hình: trên trái, trên phải, dưới phải, dưới trái
+// MacBook ở quầy có sẵn trong hình. Tới gần thì #desk được dán đúng lên màn hình: hình nền cho nét, bật nhạc thì khung video YouTube (#tv, page.js lo phần phát) mở ra trên đó
+const SCREEN = [[0.7, 1.753, -10.571], [1.525, 1.753, -10.335], [1.503, 1.201, -10.26], [0.679, 1.201, -10.496]];   // bốn góc màn hình: trên trái, trên phải, dưới phải, dưới trái
+const SIGN = [[-.35, .93, -9.87], [.35, .93, -9.87], [-.35, .689, -9.87], [.35, .689, -9.87]];                          // bốn góc logo ở mặt trước quầy
 const CLEAR = {l: 87, p: 70};                          // từ khung này trở đi không còn gì che màn hình
-let nook = {k: 1, x: 0, y: 0, low: 0};                 // chỗ đặt hình khi dừng trước iMac: phóng to mấy lần, lệch bao nhiêu, mép dưới của iMac
+let nook = {k: 1, x: 0, y: 0, low: 0};                 // chỗ đặt hình khi dừng trước MacBook: phóng to mấy lần, lệch bao nhiêu, mép dưới của MacBook
 const pin = (w, h, [[a, b], [c, d], [e, f], [g, i]]) => {   // ma trận CSS dán hình chữ nhật w x h vào bốn điểm
   const x1 = c - e, x2 = g - e, x3 = a - c + e - g, y1 = d - f, y2 = i - f, y3 = b - d + f - i, D = x1 * y2 - x2 * y1, p = (x3 * y2 - x2 * y3) / D, q = (x1 * y3 - x3 * y1) / D;
   return `matrix3d(${[(c - a + p * c) / w, (d - b + p * d) / w, 0, p / w, (g - a + q * g) / h, (i - b + q * i) / h, 0, q / h, 0, 0, 1, 0, a, b, 0, 1]})`;
 };
 const tvAt = (s, f, to) => {
-  const o = clamp(f - CLEAR[s.key] + 1, 0, 1), px = canvas.clientWidth / W; tv.style.visibility = o ? 'visible' : 'hidden';
-  if (o) { tv.style.opacity = o; tv.style.transform = pin(480, 270, SCREEN.map(P => to(P).slice(0, 2).map(v => v * px))); }
+  const o = clamp(f - CLEAR[s.key] + 1, 0, 1), px = canvas.clientWidth / W; desk.style.visibility = o ? 'visible' : 'hidden';
+  if (f > CLEAR[s.key] - 15 && !desk.style.backgroundImage) desk.style.backgroundImage = `url(f/man.webp${VER})`;
+  if (o) { desk.style.opacity = o; desk.style.transform = pin(480, 312, SCREEN.map(P => to(P).slice(0, 2).map(v => v * px))); }
 };
-// Trước iMac thì tiến sát hơn cho dễ xem: YouTube yêu cầu khung phát cao từ 200 điểm ảnh trở lên
+desk.addEventListener('click', e => { if (e.target === desk && !tv.classList.contains('on')) tv.click(); });   // chạm vào thanh menu hay hàng biểu tượng cũng mở nhạc
+// Trước MacBook thì tiến sát hơn cho dễ xem: YouTube yêu cầu khung phát cao từ 200 điểm ảnh trở lên, khung phát chiếm .865 chiều cao màn hình
 const nookAt = (s, d) => {
-  const z = Math.max(W / s.w, H / s.h), w = s.w * z, h = s.h * z, q = SCREEN.map(placer(s, camera(4.75, s.tall, s.asp), 0, 0, w, h)), X = q.map(v => v[0]), Y = q.map(v => v[1]);
-  const l = Math.min(...X), r = Math.max(...X), t = Math.min(...Y), b = Math.max(...Y), k = Math.min(Math.max(1.25, 212 * d / (b - t)), .94 * W / (r - l));
-  const x = clamp(W * (s.tall ? .5 : .6) - k * (l + r) / 2, W - k * w, 0), y = clamp((s.tall ? 78 : 84) * d - k * t, H - k * h, 0);   // 78, 84: ngay dưới thanh menu
-  return {k, x, y, low: (y + k * b + k * (b - t) * .24) / d};
+  const z = Math.max(W / s.w, H / s.h), w = s.w * z, h = s.h * z, to = placer(s, camera(4.75, s.tall, s.asp), 0, 0, w, h), q = SCREEN.map(to), n = SIGN.map(to), X = q.map(v => v[0]), Y = q.map(v => v[1]), top = (s.tall ? 78 : 84) * d;   // 78, 84: ngay dưới thanh menu
+  const l = Math.min(...X), r = Math.max(...X), t = Math.min(...Y), b = Math.max(...Y), rim = t - (b - t) * .02, fit = s.tall ? 9 : (H - top - 10 * d) / (Math.max(...n.map(v => v[1])) - rim);   // rim: mép trên của máy. fit: phóng tới mức này thì logo vẫn nằm trọn trong màn hình
+  const k = Math.min(Math.max(1, 245 * d / (b - t), Math.min(1.25, fit)), .94 * W / (r - l)), side = s.tall ? 0 : 12 * d - k * Math.min(...n.map(v => v[0]));
+  const x = clamp(Math.max(W * (s.tall ? .5 : .6) - k * (l + r) / 2, s.tall ? -1e9 : side), W - k * w, 0), y = clamp(top - k * rim, H - k * h, 0);
+  return {k, x, y, low: (y + k * b + k * (b - t) * .44) / d};
 };
 
 const liveTick = now => { liveRaf = 0; if (!(spots || lit.length) || scrollY > marks[marks.length - 1] + innerHeight * 1.1) return; if (now - liveLast > 30) { liveLast = now; if (spots) puff(now / 1000); if (lit.length) blink(now / 1000); } liveRaf = requestAnimationFrame(liveTick); };
@@ -209,9 +213,10 @@ const draw = () => {
   // Chỉ dựng góc nhìn ở giữa khi có đủ hai khung liền nhau. Thiếu thì vẽ nguyên khung gần nhất: kéo giãn từ khung ở xa sẽ làm rách người và cây
   if (b - a > 1 || Math.abs(f - a) > 1) { a = b = Math.abs(f - a) < Math.abs(b - f) ? a : b; c = s.cam[a]; }
   const t = a === b ? 1 : clamp((cur - s.u[a]) / (s.u[b] - s.u[a]), 0, 1);
-  const z = Math.max(W / s.w, H / s.h), i = Math.min(4, cur | 0), e = ease(cur < 4 ? 0 : cur < 4.75 ? (cur - 4) / .75 : (5 - cur) * 4), k = 1 + (nook.k - 1) * e, w = s.w * z * k, h = s.h * z * k;   // e: đang ở gần chỗ dừng trước iMac tới đâu
+  const z = Math.max(W / s.w, H / s.h), i = Math.min(4, cur | 0), e = ease(cur < 4 ? 0 : cur < 4.75 ? (cur - 4) / .75 : (5 - cur) * 4), k = 1 + (nook.k - 1) * e, w = s.w * z * k, h = s.h * z * k;   // e: đang ở gần chỗ dừng trước MacBook tới đâu
   const fx = s.tall ? .5 : at(i) + (at(i + 1) - at(i)) * ease(cur - i), x0 = clamp(W / 2 - fx * s.w * z, W - s.w * z, 0), y0 = (H - s.h * z) / 2, x = x0 + (nook.x - x0) * e;
-  const last = cur < 4.75 ? 0 : 1 - e, y = y0 + (nook.y - y0) * e + (clamp(72 * W / canvas.clientWidth - .245 * s.h * z, H - s.h * z, y0) - y0) * last;   // màn hình thấp: tới bảng màu thì lấy phần dưới của hình, để thấy logo trước quầy
+  const last = cur < 4.75 ? 0 : 1 - e, d = W / canvas.clientWidth, sh = s.h * z, low = clamp(Math.max(76 * d - .2185 * sh, Math.min(72 * d - .145 * sh, H - .975 * sh)), H - sh, y0);   // màn hình thấp: tới bảng màu thì lấy phần dưới của hình cho thấy logo, nhưng không để thanh menu che móng
+  const y = y0 + (nook.y - y0) * e + (low - y0) * last;
   const j = f - a < b - f ? a : b; alive(s, FLAT ? s.cam[j] : c, f, x, y, w, h);
   if (FLAT) {
     c2.drawImage(s.tex.get(j), x, y, w, h);
@@ -235,12 +240,12 @@ const layout = () => {
   const w = Math.round(cw * d), h = Math.round(ch * d); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } W = w; H = h;
   set = open(W / H < .8 ? 'p' : 'l'); nook = nookAt(set, W / cw);
   const top = document.getElementById('tour').getBoundingClientRect().top + scrollY, vh = innerHeight, narrow = innerWidth <= 760;
-  marks = steps.map((s, i) => { const r = s.getBoundingClientRect(), c = s.querySelector('.card')?.getBoundingClientRect(); return i === 0 ? top : i === steps.length - 1 ? r.bottom + scrollY - vh : narrow && s.matches('.music') ? c.top + scrollY - Math.max(vh - c.height - 16, nook.low) : (c ? c.top + c.height / 2 : r.top + r.height / 2) + scrollY - vh * (narrow ? .7 : .5); });
+  marks = steps.map((s, i) => { const r = s.getBoundingClientRect(), c = s.querySelector('.card')?.getBoundingClientRect(); return i === 0 ? top : i === steps.length - 1 ? r.bottom + scrollY - vh : narrow && s.matches('.music') ? c.top + scrollY - Math.max(vh - c.height - 16, nook.low) : (c ? c.top + c.height / 2 : r.top + r.height / 2) + scrollY - vh * (narrow ? .7 : s.matches('.right') ? .8 : .5); });   // .right: thẻ nằm thấp để không che bàn thờ Ông Địa
   read(); if (cur >= 0) draw();
 };
 let rest = 0;
-// Khi ngừng cuộn, trôi nhẹ về khung gần nhất để hình đứng yên thật nét
-const settle = () => { if (scrollY < marks[marks.length - 1]) { const u = set.u; goal = u.reduce((b, v) => Math.abs(v - goal) < Math.abs(b - goal) ? v : b, u[0]); wake(); } };
+// Khi ngừng cuộn, trôi nhẹ về khung gần nhất để hình đứng yên thật nét. Ở sát chỗ dừng thì về đúng chỗ dừng vì hình ở đó nét nhất
+const settle = () => { if (scrollY < marks[marks.length - 1]) { const u = set.u; goal = STOPS.find(v => Math.abs(v - goal) < .08) ?? u.reduce((b, v) => Math.abs(v - goal) < Math.abs(b - goal) ? v : b, u[0]); wake(); } };
 const read = () => {
   clearTimeout(rest); rest = setTimeout(settle, 140);
   let i = 0; while (i < marks.length - 2 && scrollY > marks[i + 1]) i++;

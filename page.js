@@ -15,11 +15,11 @@ const COLORS = [
   ['Xanh men sứ', '#2c5fa8', 'mát, hợp vẽ hoa văn trắng.'],
   ['Nâu cà phê', '#5a3022', 'trầm, hợp áo len và trang sức vàng.'],
 ];
-const PRICES = [
-  ['Tay', [['Cắt da, dưỡng móng', '30 phút', '80.000đ'], ['Sơn gel tay', '60 phút', '180.000đ'], ['Nối móng gel', '120 phút', '350.000đ']]],
-  ['Chân', [['Ngâm chân, chà gót', '45 phút', '150.000đ'], ['Sơn gel chân', '60 phút', '180.000đ'], ['Combo tay và chân', '100 phút', '320.000đ']]],
-  ['Vẽ và đính', [['Vẽ móng', 'tính theo ngón', 'từ 20.000đ'], ['Mắt mèo, tráng gương', 'cộng thêm vào sơn gel', '70.000đ']]],
-  ['Tháo và sửa', [['Tháo gel', '20 phút', '50.000đ'], ['Sửa một móng gãy', '15 phút', '30.000đ']]],
+const SERVICES = [
+  ['Tay', ['Cắt da, dưỡng móng', 'Sơn gel tay', 'Nối móng gel']],
+  ['Chân', ['Ngâm chân, chà gót', 'Sơn gel chân', 'Combo tay và chân']],
+  ['Vẽ và đính', ['Vẽ móng', 'Mắt mèo, tráng gương']],
+  ['Tháo và sửa', ['Tháo gel', 'Sửa một móng gãy']],
 ];
 
 // Giờ nhận khách mặc định. Khi đã nối Google Sheet, trang lấy giờ trong Sheet thay cho phần này.
@@ -36,8 +36,7 @@ let plan = {
 };
 
 const $ = id => document.getElementById(id);
-$('prices').innerHTML = PRICES.map(([g, r]) => `<div><h3>${g}</h3><ul>${r.map(([n, t, p]) => `<li><span>${n}</span><b>${p}</b><small>${t}</small></li>`).join('')}</ul></div>`).join('');
-$('f-dv').innerHTML = PRICES.map(([g, r]) => `<optgroup label="${g}">${r.map(([n, , p]) => `<option${n === 'Sơn gel tay' ? ' selected' : ''} value="${n}">${n}, ${p}</option>`).join('')}</optgroup>`).join('');
+$('f-dv').innerHTML = SERVICES.map(([g, r]) => `<optgroup label="${g}">${r.map(n => `<option${n === 'Sơn gel tay' ? ' selected' : ''}>${n}</option>`).join('')}</optgroup>`).join('');
 
 // ---------- Cuộn mượt ----------
 // Tự cuộn thay cho scroll-behavior của trình duyệt: kiểu đó cuộn quãng nào cũng xong trong chưa tới 1 giây, lướt qua đoạn 3D rất gắt
@@ -65,20 +64,21 @@ document.addEventListener('click', e => {
 });
 
 // ---------- Nhạc xuân ----------
-// Video YouTube nằm trên màn hình iMac ở quầy: scene.js đặt khung #tv vào đó. Muốn đổi bài: thay mã video, là phần sau "v=" trong đường dẫn YouTube, rồi sửa tên bài trong index.html
+// Video YouTube nằm trên màn hình MacBook ở quầy: scene.js đặt khung #tv vào đó. Muốn đổi bài: thay mã video, là phần sau "v=" trong đường dẫn YouTube, rồi sửa tên bài trong index.html
 const SONG = 'uZrgNnSWN5s', song = $('song'), mute = $('mute'), tv = $('tv');
 let player = null, singing = false, wanted = false, resume = false, late = 0, near = 0;
+const show = () => tv.classList.toggle('on', wanted || singing);   // chưa bật nhạc thì ẩn video, màn hình chỉ có hình nền
 const sung = on => {
-  clearTimeout(late); singing = on; song.textContent = on ? 'Tắt nhạc' : 'Bật nhạc xuân'; mute.hidden = false; mute.classList.toggle('on', on); mute.setAttribute('aria-label', on ? 'Tắt nhạc' : 'Bật nhạc xuân');
+  clearTimeout(late); singing = on; show(); song.textContent = on ? 'Tắt nhạc' : 'Bật nhạc xuân'; mute.hidden = false; mute.classList.toggle('on', on); mute.setAttribute('aria-label', on ? 'Tắt nhạc' : 'Bật nhạc xuân');
 };
 const stop = () => { wanted = false; player.pauseVideo(); sung(false); };
 const drop = () => { player?.destroy?.(); player = null; if (singing) sung(false); };
-const flop = () => { drop(); clearTimeout(late); if (wanted) song.textContent = 'Chưa phát được, bấm lại nhé'; wanted = false; };
+const flop = () => { drop(); clearTimeout(late); if (wanted) song.textContent = 'Chưa phát được, bấm lại nhé'; wanted = false; show(); };
 const tuneIn = () => {
   const box = document.createElement('div'); tv.replaceChildren(box);
   player = new YT.Player(box, {host: 'https://www.youtube-nocookie.com', videoId: SONG, width: '100%', height: '100%', playerVars: {playsinline: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, rel: 0, hl: 'vi'}, events: {
     onReady: () => { player.getIframe().title = 'Video nhạc xuân'; player.setVolume(60); if (wanted) player.playVideo(); },
-    onStateChange: e => { if (e.data === 1) sung(true); else if (e.data === 0) { player.seekTo(0); player.playVideo(); } else if (e.data === 2 && singing) sung(false); },
+    onStateChange: e => { if (e.data === 1) sung(true); else if (e.data === 0) { player.seekTo(0); player.playVideo(); } else if (e.data === 2 && singing) { wanted = false; sung(false); } },
     onError: flop
   }});
 };
@@ -88,14 +88,14 @@ const load = () => {
   const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = flop; document.head.append(s);
 };
 const play = () => {
-  wanted = true; song.textContent = 'Đang mở nhạc…'; clearTimeout(late); late = setTimeout(() => { song.textContent = 'Bấm ▶ trong video'; }, 6000);   // có điện thoại chỉ cho phát khi bấm thẳng vào video
+  wanted = true; show(); song.textContent = 'Đang mở nhạc…'; clearTimeout(late); late = setTimeout(() => { song.textContent = 'Bấm ▶ trong video'; }, 6000);   // có điện thoại chỉ cho phát khi bấm thẳng vào video
   player ? player.playVideo?.() : load();
 };
-// Sắp tới iMac thì hiện ảnh bìa của video. Dừng lại ở đó mới tải YouTube, ai chỉ lướt qua thì không phải tải
+// Sắp tới MacBook thì tải ảnh bìa, để lót dưới video trong lúc chờ. Dừng lại ở đó mới tải YouTube, ai chỉ lướt qua thì không phải tải
 const cover = new IntersectionObserver(([e]) => { if (e.isIntersecting) { cover.disconnect(); tv.style.backgroundImage = `url(https://i.ytimg.com/vi_webp/${SONG}/sddefault.webp)`; } }, {rootMargin: '100%'});
 cover.observe(document.querySelector('.step.music'));
 new IntersectionObserver(([e]) => { clearTimeout(near); if (e.isIntersecting) near = setTimeout(load, 700); }, {threshold: .6}).observe(song.parentNode);
-tv.addEventListener('click', play);   // chỉ nhận được khi video chưa tải xong, tải xong thì cú bấm vào thẳng YouTube
+tv.addEventListener('click', play);   // chỉ nhận được khi video đang ẩn hoặc chưa tải xong, còn lại thì cú bấm vào thẳng YouTube
 addEventListener('scenelost', () => { drop(); song.before(tv); });   // không dựng được cảnh thì xem video ngay trong thẻ
 for (const b of [song, mute]) b.addEventListener('click', () => singing ? stop() : play());
 // Khách chuyển sang thẻ khác hoặc tắt màn hình thì ngừng, quay lại thì phát tiếp

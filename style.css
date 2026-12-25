@@ -25,14 +25,17 @@ header .btn{min-height:44px}
 .step.hero{height:100vh;height:100svh;align-items:flex-end;padding-bottom:9vh}
 .step.quiet{height:75vh}
 .step.right{justify-content:flex-end}
+@media(min-width:761px){.step.right{padding-top:60vh}}
 .step.music{height:130vh;overflow-anchor:none}
 .step.last{height:100vh;height:100svh;margin-top:30vh;align-items:flex-end;padding-bottom:7vh}
 .card{pointer-events:auto;width:min(410px,100%);padding:26px 28px 28px;border-radius:26px;background:var(--wine);color:var(--blush)}
 .card p:last-child{margin:0}
-/* Video nhạc: scene.js dán vào màn hình iMac. Không dựng được cảnh thì nằm trong thẻ. YouTube yêu cầu khung tối thiểu 200 x 200 và không bị che */
+/* Video nhạc: scene.js dán vào màn hình MacBook. Không dựng được cảnh thì nằm trong thẻ. YouTube yêu cầu khung tối thiểu 200 x 200 và không bị che */
 #tv{height:231px;margin:0 -28px 20px;background:#000 center/cover;cursor:pointer}#tv iframe{display:block;border:0}
-.stage #tv{position:absolute;left:0;top:0;width:480px;height:270px;margin:0;background-color:transparent;transform-origin:0 0;visibility:hidden}
-.nogl #tv{transform:none!important;opacity:1!important;visibility:visible!important}
+#desk{position:absolute;left:0;top:0;width:480px;height:312px;background:center/100% 100%;transform-origin:0 0;visibility:hidden;cursor:pointer}
+#desk #tv{position:absolute;left:0;top:21.75px;width:480px;height:270px;margin:0;opacity:0;transition:opacity .25s}#desk #tv.on{opacity:1}#desk #tv:not(.on) iframe{visibility:hidden}
+#desk #tv::before{content:"Nhạc Xuân 2027";position:absolute;inset:auto 0 100%;height:9px;font:600 5.5px/9px "Be Vietnam Pro",sans-serif;text-align:center;color:#ffe3d0;background:radial-gradient(circle at 8px,#ff5f57 2.6px,#0000 3px),radial-gradient(circle at 17px,#febc2e 2.6px,#0000 3px),radial-gradient(circle at 26px,#28c840 2.6px,#0000 3px),#3a101c}
+.nogl #desk{display:none}
 .swatches{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin:14px 0 16px}
 .swatches label{position:relative;display:block;height:56px;border-radius:50% 50% 46% 46%/64% 64% 36% 36%;background:var(--c);cursor:pointer;box-shadow:inset 5px 0 0 -2px #ffffff40}
 .swatches input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
@@ -43,13 +46,6 @@ header .btn{min-height:44px}
 .in{max-width:1180px;margin:auto}
 .wine{background:var(--wine);color:var(--blush)}.pink{background:var(--pink)}.blush{background:var(--blush)}
 .two{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(32px,6vw,96px)}
-.prices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px clamp(32px,6vw,96px);margin-top:28px}
-.prices h3{font-size:27px;color:var(--pink);margin:14px 0 6px}
-.prices ul{list-style:none;margin:0;padding:0}
-.prices li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 16px;padding:13px 0;border-top:1px solid #ffffff2e}
-.prices b{font:700 24px/1.2 var(--disp);white-space:nowrap}
-.prices small{font-size:15px;color:#f3c3cd;grid-column:1}
-.small{font-size:15px;margin:32px 0 0;color:#f3c3cd}
 .blush p{margin:0}
 .looks .band{padding-bottom:40px}
 .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -75,7 +71,7 @@ footer{display:flex;justify-content:space-between;align-items:center;padding:20p
 
 @media(max-width:760px){
   nav{display:none}
-  .two,.prices{grid-template-columns:minmax(0,1fr)}
+  .two{grid-template-columns:minmax(0,1fr)}
   .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .grid figure{padding:24px 12px 20px}.grid h3{font-size:21px}
   .step{align-items:flex-end;height:150vh;padding-bottom:34vh}
