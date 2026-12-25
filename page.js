@@ -65,31 +65,38 @@ document.addEventListener('click', e => {
 });
 
 // ---------- Nhạc xuân ----------
-// Phát video YouTube ngay trong thẻ. Muốn đổi bài: thay mã video, là phần sau "v=" trong đường dẫn YouTube, rồi sửa tên bài trong index.html. Chỉ tải YouTube khi khách bấm
+// Video YouTube nằm trên màn hình iMac ở quầy: scene.js đặt khung #tv vào đó. Muốn đổi bài: thay mã video, là phần sau "v=" trong đường dẫn YouTube, rồi sửa tên bài trong index.html
 const SONG = 'uZrgNnSWN5s', song = $('song'), mute = $('mute'), tv = $('tv');
-let player = null, singing = false, resume = false, late = 0;
-const show = on => { tv.hidden = !on; document.body.classList.toggle('radio', on); };
+let player = null, singing = false, wanted = false, resume = false, late = 0, near = 0;
 const sung = on => {
   clearTimeout(late); singing = on; song.textContent = on ? 'Tắt nhạc' : 'Bật nhạc xuân'; mute.hidden = false; mute.classList.toggle('on', on); mute.setAttribute('aria-label', on ? 'Tắt nhạc' : 'Bật nhạc xuân');
-  dispatchEvent(new CustomEvent('songchange', {detail: on}));
 };
-const stop = () => { player?.pauseVideo?.(); show(false); sung(false); };
-const flop = () => { player?.destroy?.(); player = null; show(false); sung(false); song.textContent = 'Chưa phát được, bấm lại nhé'; };
+const stop = () => { wanted = false; player.pauseVideo(); sung(false); };
+const drop = () => { player?.destroy?.(); player = null; if (singing) sung(false); };
+const flop = () => { drop(); clearTimeout(late); if (wanted) song.textContent = 'Chưa phát được, bấm lại nhé'; wanted = false; };
 const tuneIn = () => {
   const box = document.createElement('div'); tv.replaceChildren(box);
   player = new YT.Player(box, {host: 'https://www.youtube-nocookie.com', videoId: SONG, width: '100%', height: '100%', playerVars: {playsinline: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, rel: 0, hl: 'vi'}, events: {
-    onReady: () => { player.getIframe().title = 'Video bài hát đang phát'; player.setVolume(60); if (!tv.hidden) player.playVideo(); },
-    onStateChange: e => { if (e.data === 1) tv.hidden ? player.pauseVideo() : sung(true); else if (e.data === 0) { player.seekTo(0); player.playVideo(); } else if (e.data === 2 && singing) sung(false); },
+    onReady: () => { player.getIframe().title = 'Video nhạc xuân'; player.setVolume(60); if (wanted) player.playVideo(); },
+    onStateChange: e => { if (e.data === 1) sung(true); else if (e.data === 0) { player.seekTo(0); player.playVideo(); } else if (e.data === 2 && singing) sung(false); },
     onError: flop
   }});
 };
-const play = () => {
-  show(true); song.textContent = 'Đang mở nhạc…'; clearTimeout(late); late = setTimeout(() => { song.textContent = 'Bấm ▶ trong khung video'; }, 6000);   // có điện thoại chỉ cho phát khi bấm thẳng vào video
-  if (player) return player.playVideo?.();
-  if (window.YT?.Player) return tuneIn();
+const load = () => {
+  if (player) return; if (window.YT?.Player) return tuneIn();
   player = {}; window.onYouTubeIframeAPIReady = tuneIn;
   const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = flop; document.head.append(s);
 };
+const play = () => {
+  wanted = true; song.textContent = 'Đang mở nhạc…'; clearTimeout(late); late = setTimeout(() => { song.textContent = 'Bấm ▶ trong video'; }, 6000);   // có điện thoại chỉ cho phát khi bấm thẳng vào video
+  player ? player.playVideo?.() : load();
+};
+// Sắp tới iMac thì hiện ảnh bìa của video. Dừng lại ở đó mới tải YouTube, ai chỉ lướt qua thì không phải tải
+const cover = new IntersectionObserver(([e]) => { if (e.isIntersecting) { cover.disconnect(); tv.style.backgroundImage = `url(https://i.ytimg.com/vi_webp/${SONG}/sddefault.webp)`; } }, {rootMargin: '100%'});
+cover.observe(document.querySelector('.step.music'));
+new IntersectionObserver(([e]) => { clearTimeout(near); if (e.isIntersecting) near = setTimeout(load, 700); }, {threshold: .6}).observe(song.parentNode);
+tv.addEventListener('click', play);   // chỉ nhận được khi video chưa tải xong, tải xong thì cú bấm vào thẳng YouTube
+addEventListener('scenelost', () => { drop(); song.before(tv); });   // không dựng được cảnh thì xem video ngay trong thẻ
 for (const b of [song, mute]) b.addEventListener('click', () => singing ? stop() : play());
 // Khách chuyển sang thẻ khác hoặc tắt màn hình thì ngừng, quay lại thì phát tiếp
 document.addEventListener('visibilitychange', () => { if (document.hidden) { resume = singing; if (singing) player.pauseVideo(); } else if (resume) { resume = false; player.playVideo(); } });

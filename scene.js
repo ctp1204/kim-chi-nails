@@ -3,7 +3,9 @@
 // Nếu trình duyệt không cho đọc tệp hình bằng fetch hoặc không có WebGL thì chỉ vẽ khung gần nhất (FLAT).
 (async () => {
 const VER = (document.currentScript?.src.match(/\?.*/) || [''])[0];   // số phiên bản lấy từ thẻ script trong index.html, để trình duyệt không trộn ảnh cũ với ảnh mới
-const canvas = document.getElementById('scene'), root = document.documentElement;
+const canvas = document.getElementById('scene'), root = document.documentElement, tv = document.getElementById('tv');
+canvas.after(tv);                                      // khung video nhạc rời thẻ chữ, sang nằm trên màn hình iMac
+const lost = () => { root.classList.add('nogl'); dispatchEvent(new Event('scenelost')); };
 const SETS = {
   l: {w: 1280, h: 720, seg: [14, 30, 20, 20, 16], cols: 10, cw: 480, ch: 270},   // màn hình ngang
   p: {w: 480, h: 960, seg: [12, 22, 15, 15, 12], cols: 16, cw: 160, ch: 320},    // điện thoại dọc
@@ -72,7 +74,7 @@ let set, W = 1, H = 1, marks = [], cur = -1, goal = 0, raf = 0, last = 0, color 
 const REACH = 9;   // số khung giữ sẵn trong bộ nhớ đồ họa ở mỗi phía
 // Hình được tải thành blob rồi giải mã ở luồng nền
 const viaImage = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
-const picture = (src, done) => { const o = {}; (FLAT ? viaImage(src) : fetch(src).then(r => r.ok ? r.blob() : Promise.reject())).then(d => { o.data = d; o.ok = true; }, () => { if (++broken > 12 && !set.img.some(x => x?.ok)) root.classList.add('nogl'); }).then(() => { done?.(o); wake(); }); return o; };
+const picture = (src, done) => { const o = {}; (FLAT ? viaImage(src) : fetch(src).then(r => r.ok ? r.blob() : Promise.reject())).then(d => { o.data = d; o.ok = true; }, () => { if (++broken > 12 && !set.img.some(x => x?.ok)) lost(); }).then(() => { done?.(o); wake(); }); return o; };
 const bitmap = o => FLAT ? Promise.resolve(o.data) : createImageBitmap(o.data);
 const single = (s, key, src) => picture(src, o => o.ok && bitmap(o).then(b => { s[key] = texture(b, g && key === 'depth' ? g.LUMINANCE : g?.RGB); b.close?.(); wake(); }));
 const open = k => {
@@ -101,7 +103,7 @@ const feed = (f, st) => {   // st: bước nhảy giữa các khung cần nạp,
 const index = u => { const i = Math.min(4, u | 0); let b = 0; for (let k = 0; k < i; k++) b += set.seg[k]; return b + (u - i) * set.seg[i]; };
 const at = i => i === 5 && innerWidth > 760 && innerWidth <= 1100 ? .5 : FOCUS[i];   // màn vừa: đẩy bảng móng sang phải, tránh khung chữ
 
-// ---------- Lớp sống động trên cảnh: khói hương và màn hình iMac ----------
+// ---------- Lớp sống động trên cảnh: khói hương, đèn nháy và video trên màn hình iMac ----------
 // Toạ độ trong cảnh gốc -> điểm ảnh trên canvas. c: máy quay của hình đang vẽ, x y w h: chỗ đặt hình trên màn
 const placer = (s, c, x, y, w, h) => P => { const d = P.map((v, k) => v - c.p[k]), q = [0, 1, 2].map(k => d[0] * c.m[k * 3] + d[1] * c.m[k * 3 + 1] + d[2] * c.m[k * 3 + 2]), z = -q[2]; return [x + ((q[0] / z * c.k[0] - c.k[1]) / s.asp + .5) * w, y + (.5 - q[1] / z * c.k[0] + c.k[2]) * h, z]; };
 const shown = (seen, f) => { const i = f | 0, a = +seen[i] || 0, b = +(seen[i + 1] ?? seen[i]) || 0; return (a + (b - a) * (f - i)) / 9; };   // seen: từng khung thấy rõ tới đâu, 0 đến 9
@@ -144,34 +146,60 @@ const fogAt = (s, c, f, to, h) => {
   fog.style.transform = `translate(${(ox - FX * k) * px}px,${(oy - FY * k) * px}px) scale(${k * px})`; fog.style.opacity = o; fog.style.visibility = 'visible';
 };
 
-// iMac ở quầy có sẵn trong hình. Lớp này vẽ đè nút phát và cột nhạc đúng vào màn hình, bấm vào là bật hoặc tắt nhạc
-const SCREEN = [[0.888, 1.794, -10.66], [1.72, 1.794, -10.357], [1.705, 1.298, -10.316], [0.873, 1.298, -10.619]];   // bốn góc màn hình: trên trái, trên phải, dưới phải, dưới trái
-const CLEAR = {l: '00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000099999900', p: '00000000000000000000000000000000000000000000000000000000000000000000000099900'};
-const pad = document.createElement('canvas'), pen = pad.getContext('2d'); pad.width = 640; pad.height = 360; let desk = false, singing = false;
-pad.style.cssText = 'position:absolute;left:0;top:0;width:640px;height:360px;transform-origin:0 0;cursor:pointer;visibility:hidden'; fog.after(pad);
-pad.addEventListener('click', () => document.getElementById('song').click());
-const bars = t => {   // toạ độ theo ảnh màn hình 1280 x 720
-  pen.setTransform(.5, 0, 0, .5, 0, 0); pen.clearRect(0, 0, 1280, 720); const on = singing, disc = r => { pen.beginPath(); pen.arc(190, 520, r, 0, 7); };
-  if (!on) { if (!calm.matches) { const v = t * .55 % 1; disc(92 + 58 * ease(v)); pen.lineWidth = 12 * (1 - v) + 2; pen.strokeStyle = `rgba(255,214,120,${.8 * (1 - v)})`; pen.stroke(); } return; }
-  pen.fillStyle = '#ffce60'; disc(93); pen.fill(); pen.fillStyle = '#780a1e'; pen.fillRect(150, 472, 28, 96); pen.fillRect(202, 472, 28, 96);
-  const beat = t * 2, hit = Math.exp(-3.2 * (beat % 1)); pen.fillStyle = '#ffce60';
-  for (let i = 0; i < 13; i++) { const v = .5 + .5 * Math.sin(beat * (1.3 + i % 4 * .37) + i * 2.1), tall = 62 + 105 * v * (.45 + .55 * hit); pen.fillRect(330 + i * 36, 600 - tall, 22, tall); }
+// Đèn nháy trên cây mai. at: chỗ của từng bóng, mỗi bóng ba byte x y z, bước 5 mm. l, p: từng khung, mỗi bóng một bit thấy hay bị che
+const LAMPS = /*DEN*/{at: '2x9jyRhRYTMhTi4oCzJiZDXzdS/s0yTQ5C+w7zuE+C1TUEEJHEpBHDNiLlG+azrbg0L43irC4Tyg50BumVERZ0kLVkcZO1MdHkFYIkxxLFiWNlSuTE3Cg0bNkV3IqWzZ1WGt6FWF1ndmv2NBqmEfkmIWa14RUGcbMV4uJF1uMnB8Q129UILKhG7Ml3LL0W621W+Y3YtsxH9kvmksm3UXcHUPXn0fPn1AQ3pPNYVrPI2QPZugV4K4W5PLlJK9nYm0uoeZrICUxJForJRMooxNWno6QZ8/PKJfPKNuNayRSpu9VZG9a5m8l5iwrZuqp5GgwrN0satnqaFSkq1VWK5QSJ9NPbtdP71vQ7SPU7SrZb2+lcK/l7ixjLWpsL+FrrVzqsV2isFLZNlONstiS7xjRMqATc+SU9Okas6zhNOjktaYqNOKpcONlNBbY9leW81iXd5tU9x/XOmXXOGnZNOkieiig8+UmuWGi92KkeF2', l: 'D6/g/+D/8Hfk/+H/F/g9gA+P4P/g//B34P/h/xf4PYAPj+D/4P/kd+D+4f8X+D2ADw/g/6D/5Hfg/uH/F/g9gA8HgP+g/+R34P7h/xf4PQAOB4D/IP+kd+D+4f8X+D0ADgeA/wD+JHfg/uH/F/g9AA4ngP8A/iR34P7h/xf4PQAOt+D/QP4Ad0D8Yf8X+D0AD4fg/uD9wHQA+AH0F+A8AA2HYPng+fB04PrB4xeQMAAJhuD34Pfwc+Dm4Z8WeAUAD4XgB+AH9AfgHuB/Afg1AAeD4P/g//D34P7h/xf6NQAPh+D/4P/w9+D+4f8X+DUAD4fh/+D/8Pfg/uH/F/g1AA+H4f/g//D34P7h/xf4NQAPh+H/4P/w9+D+4f8X+DUAD8fh/+D/8Pfg/uH/F/g1AA/H4f/g//D34P7h/xf4NQAPx+H/4P/w9+D+4f8X+DUAD8fh/+D/8Pfg/uH/F/g1AI/H4f/g//D34P7h/xf4NQCPx+H/4P/w9+D+4f8X+DUAj8fh/+D/8Pfg/uH/F/g1AI/H4f/g//D34P7h/xf4NQCPx+H/4P/w9+D+4f8X+DUAj8fh/+D/8Pfg/uH/F/g1AI/H4f/g//D34P7h/xf4NQCPx+H/4P/w9+D+4f8X+DUAj8fh/+D/8Pfg/uH/F/g1AI/H4f/g//D34P7h/xf4NQCPx+H/4P/w9+D+4f8X+DUAj8fh/+D/8Pfg/uH/F/g1AI/H4P/g//D34P7h/xf4NQCPx+D/4P/w9+D+4f8X+DUAj8fg/+H/8Pfg/uH/F/g1AI/H4P/h//D34P7h/xf4NQCPx+D/4f/w9+D+4f8X+DUAj8fg/+H/8Pfg/uH/F/g1AI/H4P/h//D34P7h/xf4NQCPx+H/4f/w9+D+4f8X+DUAj8fh/+H/8Pfg/uH/F/g1AI/H4f/h//D34P7h/xf4NQCPx+H/4P/w9+D+4f8X+DUAj8fh/+H/8Pfh/uH7F/g9AI/P4f/h//D34f7h+xf4PUCPx+H/4f/w9+D+4fsX+HVAj+fg/+H/8PfhfuH7F/h3QI/n4Z/w//D34f7h+xf4d0CP5+Cf8P/w9+D+4fsX+HdAj+fgv/D/8Hfg/uH7F/h3wA/n4D/wf/B34P7h+xf4d8AP5+A/8P/xd+L+4fsX+DWAD+fAv/B/9Xfy/uH7l/h1gA/nwD/wf/Q38v7h+5f4NYAP58A/8H/0N/TuwfuX+DWAD+fAP+B/5Dfw78H7l/h1gA/nwD/hf+A38O7A+5f4dYAP58A/4H/wN/DuwPuX+HWAD+fgP+B/8Df0bsD7l/l1gA/n4D/wf/Cn9Grg+5f5dcAPp+A/8H/x5/Bq4PuX+XXAT4fgP/B/8e/wauD7l/l1wE+H4D+wf/nv8Grg+5f5dcBPh+A/sH+x7/Bu4PuX+XXAT4fgP6B/uO/0buD7l/l1wE+H4D/wf/A/9G7A+5f5dYAPx+A/8H/gP/TuwPuX+HWAD+fAP/B/9D/w7sH7F/h1gA/n4D/wf/Q/4u7B+xf4NYAP5+A/8H/w9+D+4fsX+HfAD89gf/D/8ffg/uH7F/h3QA/PYf/g/9T34H7h/xf4fUAPx+D/4P/Q9+D+4f8X+DWAT8/w/+L/0P/g/sH/F/g9gA/P8P/g/9B/wf/h/xfwPYAPz+D/8v/M/8H+0/4X8D2AD8/w/8T/4P/B/oP8F/B9gA/f8P/i/8B/w/7D/BfwfYAPr+DvwP/A/+P+y/w3+HWAL4/h7+D/wv+j/sv8N/h1gC/P4e+B/8D/g/6L/Df4dIAv3+Hvof+A/4P+C/63+XTAL9/l74H/in6D/gv+N9t8wC/f5e8B/4g+g+8L/jfZfIAv3+HvAf8IPgPuC/432nyADZ/h74H/Er4D7gv+N5p8gByf4f2B/8K+i+4L/DebdIA9n+H9Ef2YvwPuD/w3g+WAM7/B/RH/Bj4L7g/8N8P8ADCYESAB8E64B/YPwD+D8AAAEAAAEYAeQAeAPwA4AoAAAAAAAA8ACgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=', p: 'Dw+A/6D/5Hfg/+H/F/g9gA8PgP+g/+R34P/h/xf4PYAPD4D/oP/kd+D+4f8X+D0ADgeA/yD/JHfg/uH/F/g9AA4HgP8A/iR34P7h/xf4PQAOJ4D/AP4kd+D+4f8X+D0ADqfg/0D+BHdA/mH/F/g9AA+X4P7g/8B3APwh/Bf4PQAPh2D84P3gdKD4geAXwDQACYZg++D78Hfg9uHbFzgxAA+F4OfgR/QD4A7gPwD4BQAHg+A/4L/w9+D+4f8X+jUAD4fg/+D/8Pfg/uH/F/g1AA+H4f/g//D34P7h/xf4NQAPh+H/4P/w9+D+4f8X+DUAD8fh/+D/8Pfg/uH/F/g1AA/H4f/g//D34P7h/xf4NQAPx+H/4P/w9+D+4f8X+DUAj8fh/+D/8Pfg/uH/F/g1AI/H4f/g//D34P7h/xf4NQCPx+H/4P/w9+D+4f8X+DUAj8fh/+D/8Pfg/uH/F/g1AI/H4f/g//D34P7h/xf4NQCPx+H/4P/w9+D+4f8X+DUAj8fh/+D/8Pfg/uH/F/g1AI/H4f/g//D34P7h/xf4NQCPx+H/4P/w9+D+4f8X+DUAj8fg/+D/8Pfg/uH/F/g1AI/H4P/g//D34P7h/xf4NQCPx+D/4f/w9+D+4f8X+DUAj8fg/+H/8Pfg/uH/F/g1AI/H4P/h//D34P7h/xf4NQCPx+H/4f/w9+D+4f8X+DUAj8fh/+H/8Pfg/uH/F/g1AI/H4f/g//D34P7h/xf4NQCPx+H/4f/w9+H+4fsX+D0Aj8fh/+H/8Pfg/uH7F/h9QI/n4P/h//D34X7h+xf4d0CP5+Cf8P/y9+D+4fsX+HdAj+fgn/D/8Hfg/uH7F/h3wA+H4D+wf/B34P7h+xf4d8AOB4A/AP4FdwL8AfgX4DWADAcAOAB4ADQA8AHgFwAwAAgCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAYAcABwAAAAQAAAAAAAAA4PAH4A/gH3APwB+BfgdkAPz2H/4P/U9+D+4f8X+DUAD8/w/+D/0Pfg/sH/F/g9gAfD8B/gH9A/wb/h/wfwPYAHwfAH4AfAA8AGwB4AcAWAAeDwA+ADwAPAAoAAAAAAAAGg4AHAAcAAgAAAAAAAAAABgOABwAHAAAAAAAAAAAAAA8DgA4ADwACAAgAAAAAAAAfB4AeAB4ACgAYAGAAAAAAHweAHgAeABgAPAD4AWAQABYHgDwAfAA4ALgB+Adg8gAWD4C2AH8A+gG4A/AebbIA1g+B9EH2avwPuC/w3g+WAOD4B+BH4BjgL7g/sN4P8ADAcAcAB4ArAB4APADgDgAAQEAEAAYAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='}/*END*/, HUES = ['255,52,40', '255,170,30', '40,210,90', '255,70,170', '50,130,255'];
+const code = v => Uint8Array.from(atob(v), ch => ch.charCodeAt(0)), sight = {l: code(LAMPS.l), p: code(LAMPS.p)};
+const grid = code(LAMPS.at), bulbs = Array.from({length: grid.length / 3}, (_, i) => [-.49, .6, -7.39].map((o, k) => o + grid[i * 3 + k] * .005)), ROW = Math.ceil(bulbs.length / 8);
+const lamp = document.createElement('canvas'), glow = lamp.getContext('2d'); lamp.style.cssText = 'position:absolute;inset:0;pointer-events:none;visibility:hidden'; fog.after(lamp);
+const beads = HUES.map(rgb => {   // mỗi màu hai hình vẽ sẵn: quầng sáng và ruột bóng
+  const pic = stops => { const m = document.createElement('canvas'), q = m.getContext('2d'), k = q.createRadialGradient(32, 32, 0, 32, 32, 32); m.width = m.height = 64; stops.forEach(([v, col]) => k.addColorStop(v, col)); q.fillStyle = k; q.fillRect(0, 0, 64, 64); return m; };
+  return [pic([[0, `rgba(${rgb},.95)`], [.22, `rgba(${rgb},.7)`], [.5, `rgba(${rgb},.22)`], [1, `rgba(${rgb},0)`]]), pic([[0, '#fff'], [.4, '#fff'], [.72, `rgb(${rgb})`], [.86, `rgb(${rgb})`], [1, `rgba(${rgb},0)`]])];
+});
+let lit = [], swept = null;
+const wave = v => sm(.25, .8, .5 + .5 * Math.sin(v));
+const MODES = [(t, i) => wave(t * 3.4 - i * .5), (t, i) => wave(t * 2.6 + i % 5 * 2.51), (t, i) => wave(t * (1.8 + i * 7 % 5 * .45) + i * 2.4)];   // chạy dọc dây, đổi theo màu, lấp lánh từng bóng
+const blink = t => {   // t: giây; null thì sáng đều, không nháy
+  if (swept) glow.clearRect(...swept); swept = null; if (!lit.length) return;
+  const n = t === null ? 0 : t / 7 % 3, m = n | 0, mix = sm(.85, 1, n - m); let l = 1e9, r = -1e9, u = 1e9, d = -1e9;
+  for (const [x, y, size, i, o] of lit) {
+    const a = t === null ? .85 : MODES[m](t, i) * (1 - mix) + MODES[(m + 1) % 3](t, i) * mix, [halo, core] = beads[i % 5], R = size * (.6 + .4 * a), q = Math.max(1.1, size * .2);
+    glow.globalAlpha = o * (.1 + .9 * a); glow.drawImage(halo, x - R, y - R, R * 2, R * 2); glow.globalAlpha = o * (.35 + .65 * a); glow.drawImage(core, x - q, y - q, q * 2, q * 2);
+    l = Math.min(l, x - size); r = Math.max(r, x + size); u = Math.min(u, y - size); d = Math.max(d, y + size);
+  }
+  glow.globalAlpha = 1; swept = [l - 2, u - 2, r - l + 4, d - u + 4];
 };
+const lampAt = (s, c, f, to, h) => {   // m1: một mét dài bao nhiêu điểm ảnh. Ở xa thì vẽ bóng to hơn thật một chút cho dễ thấy
+  const v = sight[s.key], a = (f | 0) * ROW, b = Math.min(f + 1 | 0, s.n - 1) * ROW, m = f % 1, bit = (at, i) => v[at + (i >> 3)] >> 7 - (i & 7) & 1; lit = [];
+  bulbs.forEach((P, i) => { const o = bit(a, i) * (1 - m) + bit(b, i) * m; if (o < .02) return; const [x, y, z] = to(P), m1 = c.k[0] * h / z, size = m1 * .05 + Math.min(m1 * .03, 4 * W / canvas.clientWidth); if (x > -size && x < W + size && y > -size && y < H + size) lit.push([x, y, size, i, o]); });
+  if (lamp.width !== W || lamp.height !== H) { lamp.width = W; lamp.height = H; swept = null; }
+  lamp.style.visibility = lit.length ? 'visible' : 'hidden'; blink(calm.matches ? null : performance.now() / 1000);
+};
+
+// iMac ở quầy có sẵn trong hình. Khung video YouTube (#tv, page.js lo phần phát) được dán đúng vào bốn góc màn hình
+const SCREEN = [[0.888, 1.794, -10.66], [1.72, 1.794, -10.357], [1.705, 1.298, -10.316], [0.873, 1.298, -10.619]];   // bốn góc màn hình: trên trái, trên phải, dưới phải, dưới trái
+const CLEAR = {l: 87, p: 70};                          // từ khung này trở đi không còn gì che màn hình
+let nook = {k: 1, x: 0, y: 0, low: 0};                 // chỗ đặt hình khi dừng trước iMac: phóng to mấy lần, lệch bao nhiêu, mép dưới của iMac
 const pin = (w, h, [[a, b], [c, d], [e, f], [g, i]]) => {   // ma trận CSS dán hình chữ nhật w x h vào bốn điểm
   const x1 = c - e, x2 = g - e, x3 = a - c + e - g, y1 = d - f, y2 = i - f, y3 = b - d + f - i, D = x1 * y2 - x2 * y1, p = (x3 * y2 - x2 * y3) / D, q = (x1 * y3 - x3 * y1) / D;
   return `matrix3d(${[(c - a + p * c) / w, (d - b + p * d) / w, 0, p / w, (g - a + q * g) / h, (i - b + q * i) / h, 0, q / h, 0, 0, 1, 0, a, b, 0, 1]})`;
 };
-const padAt = (s, f, to) => {
-  const o = shown(CLEAR[s.key], f), px = canvas.clientWidth / W; desk = o > .5; pad.style.visibility = desk ? 'visible' : 'hidden';
-  if (desk) { pad.style.opacity = clamp(o * 4 - 2.4, 0, 1); pad.style.transform = pin(640, 360, SCREEN.map(P => to(P).slice(0, 2).map(v => v * px))); }
+const tvAt = (s, f, to) => {
+  const o = clamp(f - CLEAR[s.key] + 1, 0, 1), px = canvas.clientWidth / W; tv.style.visibility = o ? 'visible' : 'hidden';
+  if (o) { tv.style.opacity = o; tv.style.transform = pin(480, 270, SCREEN.map(P => to(P).slice(0, 2).map(v => v * px))); }
+};
+// Trước iMac thì tiến sát hơn cho dễ xem: YouTube yêu cầu khung phát cao từ 200 điểm ảnh trở lên
+const nookAt = (s, d) => {
+  const z = Math.max(W / s.w, H / s.h), w = s.w * z, h = s.h * z, q = SCREEN.map(placer(s, camera(4.75, s.tall, s.asp), 0, 0, w, h)), X = q.map(v => v[0]), Y = q.map(v => v[1]);
+  const l = Math.min(...X), r = Math.max(...X), t = Math.min(...Y), b = Math.max(...Y), k = Math.min(Math.max(1.25, 212 * d / (b - t)), .94 * W / (r - l));
+  const x = clamp(W * (s.tall ? .5 : .6) - k * (l + r) / 2, W - k * w, 0), y = clamp((s.tall ? 78 : 84) * d - k * t, H - k * h, 0);   // 78, 84: ngay dưới thanh menu
+  return {k, x, y, low: (y + k * b + k * (b - t) * .24) / d};
 };
 
-const liveTick = now => { liveRaf = 0; if (!(spots || desk) || scrollY > marks[marks.length - 1] + innerHeight * 1.1) return; if (now - liveLast > 30) { liveLast = now; if (spots) puff(now / 1000); if (desk) bars(now / 1000); } liveRaf = requestAnimationFrame(liveTick); };
+const liveTick = now => { liveRaf = 0; if (!(spots || lit.length) || scrollY > marks[marks.length - 1] + innerHeight * 1.1) return; if (now - liveLast > 30) { liveLast = now; if (spots) puff(now / 1000); if (lit.length) blink(now / 1000); } liveRaf = requestAnimationFrame(liveTick); };
 const alive = (s, c, f, x, y, w, h) => {
-  const to = placer(s, c, x, y, w, h); fogAt(s, c, f, to, h); padAt(s, f, to);
-  if (calm.matches) { if (spots) puff(3); if (desk) bars(3); } else if (!liveRaf && (spots || desk)) liveRaf = requestAnimationFrame(liveTick);
+  const to = placer(s, c, x, y, w, h); fogAt(s, c, f, to, h); lampAt(s, c, f, to, h); tvAt(s, f, to);
+  if (calm.matches) { if (spots) puff(3); } else if ((spots || lit.length) && !liveRaf) liveRaf = requestAnimationFrame(liveTick);
 };
-addEventListener('songchange', e => { singing = e.detail; if (desk && calm.matches) bars(3); });
 
 const draw = () => {
   const s = set, f = index(cur), fast = Math.abs(index(goal) - f) > 3, more = feed(f, fast ? 2 : 1); if (!s.tex.size || !(FLAT || s.depth)) return more;
@@ -181,8 +209,9 @@ const draw = () => {
   // Chỉ dựng góc nhìn ở giữa khi có đủ hai khung liền nhau. Thiếu thì vẽ nguyên khung gần nhất: kéo giãn từ khung ở xa sẽ làm rách người và cây
   if (b - a > 1 || Math.abs(f - a) > 1) { a = b = Math.abs(f - a) < Math.abs(b - f) ? a : b; c = s.cam[a]; }
   const t = a === b ? 1 : clamp((cur - s.u[a]) / (s.u[b] - s.u[a]), 0, 1);
-  const z = Math.max(W / s.w, H / s.h), w = s.w * z, h = s.h * z, i = Math.min(4, cur | 0);
-  const fx = s.tall ? .5 : at(i) + (at(i + 1) - at(i)) * ease(cur - i), x = clamp(W / 2 - fx * w, W - w, 0), y = (H - h) / 2 * (1 - ease(cur < 4 ? 0 : cur < 4.75 ? (cur - 4) / .75 : (5 - cur) * 4));   // màn hình thấp: trước iMac thì lấy phần trên của hình, kẻo thanh menu che mất màn hình iMac
+  const z = Math.max(W / s.w, H / s.h), i = Math.min(4, cur | 0), e = ease(cur < 4 ? 0 : cur < 4.75 ? (cur - 4) / .75 : (5 - cur) * 4), k = 1 + (nook.k - 1) * e, w = s.w * z * k, h = s.h * z * k;   // e: đang ở gần chỗ dừng trước iMac tới đâu
+  const fx = s.tall ? .5 : at(i) + (at(i + 1) - at(i)) * ease(cur - i), x0 = clamp(W / 2 - fx * s.w * z, W - s.w * z, 0), y0 = (H - s.h * z) / 2, x = x0 + (nook.x - x0) * e;
+  const last = cur < 4.75 ? 0 : 1 - e, y = y0 + (nook.y - y0) * e + (clamp(72 * W / canvas.clientWidth - .245 * s.h * z, H - s.h * z, y0) - y0) * last;   // màn hình thấp: tới bảng màu thì lấy phần dưới của hình, để thấy logo trước quầy
   const j = f - a < b - f ? a : b; alive(s, FLAT ? s.cam[j] : c, f, x, y, w, h);
   if (FLAT) {
     c2.drawImage(s.tex.get(j), x, y, w, h);
@@ -204,9 +233,9 @@ const draw = () => {
 const layout = () => {
   const st = canvas.parentNode, cw = st.clientWidth, ch = st.clientHeight, d = Math.min(devicePixelRatio || 1, Math.max(1, 1920 / Math.max(cw, ch)));   // ảnh gốc không nét hơn mức này
   const w = Math.round(cw * d), h = Math.round(ch * d); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } W = w; H = h;
-  set = open(W / H < .8 ? 'p' : 'l');
+  set = open(W / H < .8 ? 'p' : 'l'); nook = nookAt(set, W / cw);
   const top = document.getElementById('tour').getBoundingClientRect().top + scrollY, vh = innerHeight, narrow = innerWidth <= 760;
-  marks = steps.map((s, i) => { const r = s.getBoundingClientRect(), c = s.querySelector('.card')?.getBoundingClientRect(); return i === 0 ? top : i === steps.length - 1 ? r.bottom + scrollY - vh : narrow && s.matches('.music') ? c.top + scrollY - vh * .36 : (c ? c.top + c.height / 2 : r.top + r.height / 2) + scrollY - vh * (narrow ? .7 : .5); });
+  marks = steps.map((s, i) => { const r = s.getBoundingClientRect(), c = s.querySelector('.card')?.getBoundingClientRect(); return i === 0 ? top : i === steps.length - 1 ? r.bottom + scrollY - vh : narrow && s.matches('.music') ? c.top + scrollY - Math.max(vh - c.height - 16, nook.low) : (c ? c.top + c.height / 2 : r.top + r.height / 2) + scrollY - vh * (narrow ? .7 : .5); });
   read(); if (cur >= 0) draw();
 };
 let rest = 0;
@@ -232,7 +261,7 @@ const wake = () => { if (!raf && marks.length) { last = performance.now(); raf =
 addEventListener('pickcolor', e => { prev = color; color = e.detail; fade = 0; wake(); });
 addEventListener('scroll', read, {passive: true});
 new ResizeObserver(layout).observe(document.body); addEventListener('resize', layout);
-canvas.addEventListener('webglcontextlost', () => root.classList.add('nogl'));
+canvas.addEventListener('webglcontextlost', lost);
 layout();
 window.__tour = {marks: () => marks, at: c => { cur = goal = c; fade = 1; draw(); }, ready: () => set.img.filter(x => x?.ok).length + '/' + set.n, tex: () => [...set.tex.keys()], cam: camera};
 })();
