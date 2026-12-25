@@ -10,12 +10,13 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Phudu:wght@600;700&display=swap">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <header>
   <a class="logo" href="#top"><img src="logo.svg" alt="Kim Chi Nails" width="841" height="290"></a>
   <nav aria-label="Chính"><a href="#tet">Lịch Tết</a><a href="#gia">Bảng giá</a><a href="#mau">Mẫu móng</a><a href="#ghe">Ghé tiệm</a></nav>
+  <button type="button" id="mute" aria-label="Tắt nhạc" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" fill="currentColor"/><path class="son" d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/><path class="soff" d="m16 9.5 5 5m0-5-5 5"/></svg></button>
   <a class="btn" href="#dat">Đặt lịch</a>
 </header>
 
@@ -37,6 +38,12 @@
     <section class="step"><div class="card">
       <h2>Ghế làm chân</h2>
       <p>Ngả lưng, ngâm chân nước ấm, chà gót rồi sơn. Khoảng 45 phút cho một lần ngồi.</p>
+    </div></section>
+    <section class="step music"><div class="card">
+      <h2>Nghe nhạc xuân</h2>
+      <p>Liên khúc nhạc Tết remix. Bấm nút dưới đây hoặc bấm vào iMac.</p>
+      <div id="tv" hidden></div>
+      <button type="button" class="btn" id="song">Bật nhạc xuân</button>
     </div></section>
     <section class="step last"><div class="card">
       <h2 id="pickh">Chọn màu của bạn</h2>
@@ -97,9 +104,9 @@
   </div>
 </section>
 </main>
-<footer class="wine"><img src="logo.svg" alt="Kim Chi Nails" width="841" height="290"><details><summary>Nguồn hình</summary><small>Mẫu ghế sofa: GlamVelvetSofa (Wayfair), cây: DiffuseTransmissionPlant (Khronos), <a href="https://creativecommons.org/licenses/by/4.0/deed.vi" target="_blank" rel="noopener">CC BY 4.0</a>. Người trong tiệm: <a href="https://github.com/microsoft/Microsoft-Rocketbox" target="_blank" rel="noopener">Microsoft Rocketbox</a>, © 2020 Microsoft, giấy phép MIT.</small></details><a href="#top">Ra lại ngoài cửa</a></footer>
+<footer class="wine"><img src="logo.svg" alt="Kim Chi Nails" width="841" height="290"><details><summary>Nguồn hình và nhạc</summary><small>Mẫu ghế sofa: GlamVelvetSofa (Wayfair), cây: DiffuseTransmissionPlant (Khronos), <a href="https://creativecommons.org/licenses/by/4.0/deed.vi" target="_blank" rel="noopener">CC BY 4.0</a>. Người trong tiệm: <a href="https://github.com/microsoft/Microsoft-Rocketbox" target="_blank" rel="noopener">Microsoft Rocketbox</a>, © 2020 Microsoft, giấy phép MIT. Nhạc: “Nhạc Tết 2027 Remix”, kênh <a href="https://www.youtube.com/watch?v=uZrgNnSWN5s" target="_blank" rel="noopener">BOSS EDM</a>, phát qua YouTube theo <a href="https://www.youtube.com/t/terms" target="_blank" rel="noopener">điều khoản của YouTube</a>.</small></details><a href="#top">Ra lại ngoài cửa</a></footer>
 <!-- Sửa file nào thì tăng số v của file đó. Thay ảnh trong f/ thì tăng số v của scene.js -->
-<script src="page.js?v=3"></script>
-<script src="scene.js?v=4" defer></script>
+<script src="page.js?v=6"></script>
+<script src="scene.js?v=12" defer></script>
 </body>
 </html>

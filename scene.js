@@ -11,6 +11,7 @@ const SETS = {
 const INV = 1 / .35;                                   // nghịch đảo độ sâu lớn nhất trong bản đồ
 const FOCUS = [.64, .5, .5, .42, .6, .66];             // điểm giữ lại khi ảnh ngang bị cắt hai bên
 const NAILS = /*BOX*/{l: [0.43372, 0.88628, 0.2762, 0.55762], p: [0.09397, 0.90602, 0.23162, 0.39242]}/*END*/;
+const STOPS = [0, 1, 2, 3, 4, 4.75, 5];                // chỗ dừng trên đường đi ứng với từng mục .step trong index.html: mục nhạc xuân dừng trước iMac
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), steps = [...document.querySelectorAll('.step')];
 const ease = v => v * v * (3 - 2 * v), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), sm = (a, b, v) => ease(clamp((v - a) / (b - a), 0, 1));
 
@@ -100,6 +101,78 @@ const feed = (f, st) => {   // st: bước nhảy giữa các khung cần nạp,
 const index = u => { const i = Math.min(4, u | 0); let b = 0; for (let k = 0; k < i; k++) b += set.seg[k]; return b + (u - i) * set.seg[i]; };
 const at = i => i === 5 && innerWidth > 760 && innerWidth <= 1100 ? .5 : FOCUS[i];   // màn vừa: đẩy bảng móng sang phải, tránh khung chữ
 
+// ---------- Lớp sống động trên cảnh: khói hương và màn hình iMac ----------
+// Toạ độ trong cảnh gốc -> điểm ảnh trên canvas. c: máy quay của hình đang vẽ, x y w h: chỗ đặt hình trên màn
+const placer = (s, c, x, y, w, h) => P => { const d = P.map((v, k) => v - c.p[k]), q = [0, 1, 2].map(k => d[0] * c.m[k * 3] + d[1] * c.m[k * 3 + 1] + d[2] * c.m[k * 3 + 2]), z = -q[2]; return [x + ((q[0] / z * c.k[0] - c.k[1]) / s.asp + .5) * w, y + (.5 - q[1] / z * c.k[0] + c.k[2]) * h, z]; };
+const shown = (seen, f) => { const i = f | 0, a = +seen[i] || 0, b = +(seen[i + 1] ?? seen[i]) || 0; return (a + (b - a) * (f - i)) / 9; };   // seen: từng khung thấy rõ tới đâu, 0 đến 9
+
+// Khói: lớp vẽ nhỏ bám theo đầu ba nén hương ở bàn thờ Ông Địa
+const ALTAR = {tips: [[-3.663, 0.579, -11.991], [-3.645, 0.592, -11.984], [-3.627, 0.576, -11.991]], fires: [[-3.751, 0.43, -11.997], [-3.539, 0.43, -11.997], [-3.994, 0.387, -12.004], [-3.296, 0.387, -12.004]], glints: [[-3.645, 1.088, -12.231], [-4.122, 0.87, -12.029], [-3.168, 0.87, -12.029], [-3.994, 0.669, -12.103], [-3.632, 0.384, -11.988]]};   // toạ độ trong cảnh gốc
+const SEEN = {l: '00000000000169900000999996000509999999999999999999999999999999999999999999990000000000000000000000000', p: '00000000003990001999800619999999999999999999990000000999000000000000000000000'};   // từng khung thấy làn khói rõ tới đâu, 0 đến 9: cửa, cây, người có thể che
+const PM = 500, TALL = 450, WIDE = 360, FW = 520, FH = 620, FX = 260, FY = 480;   // số điểm vẽ cho một mét, độ cao và độ xoè của khói, khổ lớp vẽ, chỗ đặt đầu nén hương giữa
+const fog = document.createElement('canvas'), ink = fog.getContext('2d'); fog.width = FW; fog.height = FH;
+fog.style.cssText = `position:absolute;left:0;top:0;width:${FW}px;height:${FH}px;transform-origin:0 0;pointer-events:none;visibility:hidden`; canvas.after(fog);
+let spots = null, liveRaf = 0, liveLast = 0, fine = 1;
+const wisp = (v, t, p, q) => {   // độ lệch ngang của một sợi khói ở độ cao v (0 đến 1)
+  const a = Math.max(0, v - .06) ** 1.3 * .15;
+  return a * (.8 * Math.sin(v * 5 - t * .9 + p * 2.3) + .6 * Math.sin(v * 10.5 - t * 2 + p) + .22 * Math.sin(v * 21 - t * 3.6 + p * 1.7 + q)) + .05 * v * v * Math.sin(t * .23)
+    + q * (.0025 + .085 * v ** 1.25 * (.6 + .4 * Math.sin(v * 9 - t * 1.6 + p))) + .034 * v * Math.sin(q * 2.6 + v * 12 - t * 2.3 + p) + (p - 1.3) * .07 * v;
+};
+const flare = (x, y, r, rgb, a) => { const k = ink.createRadialGradient(x, y, 0, x, y, r); k.addColorStop(0, `rgba(${rgb},${a})`); k.addColorStop(.35, `rgba(${rgb},${a * .35})`); k.addColorStop(1, `rgba(${rgb},0)`); ink.fillStyle = k; ink.fillRect(x - r, y - r, r * 2, r * 2); };
+const haze = document.createElement('canvas'); haze.width = haze.height = 64;
+{ const h = haze.getContext('2d'), k = h.createRadialGradient(32, 32, 0, 32, 32, 32); [[0, .5], [.4, .26], [.75, .06], [1, 0]].forEach(([v, a]) => k.addColorStop(v, `rgba(232,228,236,${a})`)); h.fillStyle = k; h.fillRect(0, 0, 64, 64); }
+const puff = t => {
+  const {tips, fires, glints} = spots, N = 44, Q = 15, rw = Math.ceil(FW * fine); if (fog.width !== rw) { fog.width = rw; fog.height = Math.ceil(FH * fine); } ink.setTransform(fine, 0, 0, fine, 0, 0); ink.clearRect(0, 0, FW, FH); ink.globalCompositeOperation = 'lighter';
+  fires.forEach(([x, y], i) => flare(x, y, i < 2 ? 34 : 46, i < 2 ? '255,176,84' : '255,140,150', (i < 2 ? .5 : .3) * (.72 + .18 * Math.sin(t * 7.3 + i * 2) + .1 * Math.sin(t * 13.7 + i * 5))));
+  glints.forEach(([x, y], i) => { const a = Math.max(0, Math.sin(t * .8 + i * 2.1)) ** 18; if (a < .02) return; const r = 26 * a; flare(x, y, r, '255,236,190', .9 * a); ink.fillStyle = `rgba(255,244,214,${.8 * a})`; ink.beginPath(); for (let k = 0; k < 8; k++) { const b = k * Math.PI / 4, l = k % 2 ? 1.6 : r; ink.lineTo(x + l * Math.cos(b), y + l * Math.sin(b)); } ink.fill(); });
+  // Mỗi làn khói là nhiều sợi mảnh chồng lên nhau, chỗ chụm thì đậm, chỗ toả thì nhạt, kèm các cụm mờ bay lên cho có độ dày
+  tips.forEach(([x, y], n) => {
+    const k = ink.createLinearGradient(0, y, 0, y - TALL); [[0, .15], [.05, .5], [.2, .55], [.45, .6], [.7, .5], [.88, .22], [1, 0]].forEach(([v, a]) => k.addColorStop(v, `rgba(236,232,238,${a})`)); ink.strokeStyle = k; ink.lineJoin = 'round';
+    for (let j = 0; j < Q; j++) { ink.lineWidth = j % 3 ? 14 : 7; ink.globalAlpha = j % 3 ? .042 : .06; ink.beginPath(); for (let i = 0; i <= N; i++) ink.lineTo(x + WIDE * wisp(i / N, t, n * 1.3, j / (Q - 1) * 2 - 1), y - i / N * TALL); ink.stroke(); }
+    for (let i = 0; i < 16; i++) { const v = (t * .17 + i / 16 + n * .021) % 1, r = 9 + 62 * v; ink.globalAlpha = .44 * Math.min(1, v * 5) * (1 - v) ** .9; ink.drawImage(haze, x + WIDE * wisp(v, t, n * 1.3, Math.sin(i * 2.4) * .6) - r, y - v * TALL - r, r * 2, r * 2); }
+  });
+  ink.globalAlpha = 1;
+  tips.forEach(([x, y], i) => { const a = .75 + .25 * Math.sin(t * 2.6 + i * 1.9); flare(x, y, 13, '255,96,28', .85 * a); });
+};
+const fogOff = () => { spots = null; fog.style.visibility = 'hidden'; };
+const fogAt = (s, c, f, to, h) => {
+  const o = shown(SEEN[s.key], f); if (o < .05) return fogOff();
+  const [ox, oy, z] = to(ALTAR.tips[1]); if (z < .3) return fogOff();
+  const px = canvas.clientWidth / W, k = c.k[0] * h / z / PM, near = P => { const [u, v] = to(P); return [FX + (u - ox) / k, FY + (v - oy) / k]; };
+  spots = {tips: ALTAR.tips.map(near), fires: ALTAR.fires.map(near), glints: ALTAR.glints.map(near)};
+  fine = clamp(Math.ceil(k * px * Math.min(2, devicePixelRatio || 1) * 10) / 10, .2, 1);   // vẽ đúng cỡ đang hiện: thu nhỏ từ lớp to sẽ làm khói gắt như tia sáng
+  fog.style.transform = `translate(${(ox - FX * k) * px}px,${(oy - FY * k) * px}px) scale(${k * px})`; fog.style.opacity = o; fog.style.visibility = 'visible';
+};
+
+// iMac ở quầy có sẵn trong hình. Lớp này vẽ đè nút phát và cột nhạc đúng vào màn hình, bấm vào là bật hoặc tắt nhạc
+const SCREEN = [[0.888, 1.794, -10.66], [1.72, 1.794, -10.357], [1.705, 1.298, -10.316], [0.873, 1.298, -10.619]];   // bốn góc màn hình: trên trái, trên phải, dưới phải, dưới trái
+const CLEAR = {l: '00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000099999900', p: '00000000000000000000000000000000000000000000000000000000000000000000000099900'};
+const pad = document.createElement('canvas'), pen = pad.getContext('2d'); pad.width = 640; pad.height = 360; let desk = false, singing = false;
+pad.style.cssText = 'position:absolute;left:0;top:0;width:640px;height:360px;transform-origin:0 0;cursor:pointer;visibility:hidden'; fog.after(pad);
+pad.addEventListener('click', () => document.getElementById('song').click());
+const bars = t => {   // toạ độ theo ảnh màn hình 1280 x 720
+  pen.setTransform(.5, 0, 0, .5, 0, 0); pen.clearRect(0, 0, 1280, 720); const on = singing, disc = r => { pen.beginPath(); pen.arc(190, 520, r, 0, 7); };
+  if (!on) { if (!calm.matches) { const v = t * .55 % 1; disc(92 + 58 * ease(v)); pen.lineWidth = 12 * (1 - v) + 2; pen.strokeStyle = `rgba(255,214,120,${.8 * (1 - v)})`; pen.stroke(); } return; }
+  pen.fillStyle = '#ffce60'; disc(93); pen.fill(); pen.fillStyle = '#780a1e'; pen.fillRect(150, 472, 28, 96); pen.fillRect(202, 472, 28, 96);
+  const beat = t * 2, hit = Math.exp(-3.2 * (beat % 1)); pen.fillStyle = '#ffce60';
+  for (let i = 0; i < 13; i++) { const v = .5 + .5 * Math.sin(beat * (1.3 + i % 4 * .37) + i * 2.1), tall = 62 + 105 * v * (.45 + .55 * hit); pen.fillRect(330 + i * 36, 600 - tall, 22, tall); }
+};
+const pin = (w, h, [[a, b], [c, d], [e, f], [g, i]]) => {   // ma trận CSS dán hình chữ nhật w x h vào bốn điểm
+  const x1 = c - e, x2 = g - e, x3 = a - c + e - g, y1 = d - f, y2 = i - f, y3 = b - d + f - i, D = x1 * y2 - x2 * y1, p = (x3 * y2 - x2 * y3) / D, q = (x1 * y3 - x3 * y1) / D;
+  return `matrix3d(${[(c - a + p * c) / w, (d - b + p * d) / w, 0, p / w, (g - a + q * g) / h, (i - b + q * i) / h, 0, q / h, 0, 0, 1, 0, a, b, 0, 1]})`;
+};
+const padAt = (s, f, to) => {
+  const o = shown(CLEAR[s.key], f), px = canvas.clientWidth / W; desk = o > .5; pad.style.visibility = desk ? 'visible' : 'hidden';
+  if (desk) { pad.style.opacity = clamp(o * 4 - 2.4, 0, 1); pad.style.transform = pin(640, 360, SCREEN.map(P => to(P).slice(0, 2).map(v => v * px))); }
+};
+
+const liveTick = now => { liveRaf = 0; if (!(spots || desk) || scrollY > marks[marks.length - 1] + innerHeight * 1.1) return; if (now - liveLast > 30) { liveLast = now; if (spots) puff(now / 1000); if (desk) bars(now / 1000); } liveRaf = requestAnimationFrame(liveTick); };
+const alive = (s, c, f, x, y, w, h) => {
+  const to = placer(s, c, x, y, w, h); fogAt(s, c, f, to, h); padAt(s, f, to);
+  if (calm.matches) { if (spots) puff(3); if (desk) bars(3); } else if (!liveRaf && (spots || desk)) liveRaf = requestAnimationFrame(liveTick);
+};
+addEventListener('songchange', e => { singing = e.detail; if (desk && calm.matches) bars(3); });
+
 const draw = () => {
   const s = set, f = index(cur), fast = Math.abs(index(goal) - f) > 3, more = feed(f, fast ? 2 : 1); if (!s.tex.size || !(FLAT || s.depth)) return more;
   let a = -1, b = -1; for (const i of s.tex.keys()) { if (i <= f && i > a) a = i; if (i >= f && (b < 0 || i < b)) b = i; }
@@ -109,9 +182,10 @@ const draw = () => {
   if (b - a > 1 || Math.abs(f - a) > 1) { a = b = Math.abs(f - a) < Math.abs(b - f) ? a : b; c = s.cam[a]; }
   const t = a === b ? 1 : clamp((cur - s.u[a]) / (s.u[b] - s.u[a]), 0, 1);
   const z = Math.max(W / s.w, H / s.h), w = s.w * z, h = s.h * z, i = Math.min(4, cur | 0);
-  const fx = s.tall ? .5 : at(i) + (at(i + 1) - at(i)) * ease(cur - i), x = clamp(W / 2 - fx * w, W - w, 0), y = (H - h) / 2;
+  const fx = s.tall ? .5 : at(i) + (at(i + 1) - at(i)) * ease(cur - i), x = clamp(W / 2 - fx * w, W - w, 0), y = (H - h) / 2 * (1 - ease(cur < 4 ? 0 : cur < 4.75 ? (cur - 4) / .75 : (5 - cur) * 4));   // màn hình thấp: trước iMac thì lấy phần trên của hình, kẻo thanh menu che mất màn hình iMac
+  const j = f - a < b - f ? a : b; alive(s, FLAT ? s.cam[j] : c, f, x, y, w, h);
   if (FLAT) {
-    c2.drawImage(s.tex.get(f - a < b - f ? a : b), x, y, w, h);
+    c2.drawImage(s.tex.get(j), x, y, w, h);
     const al = clamp(1 - (5 - cur) * 25, 0, 1), m = s.tint;
     if (m && al) { const [x0, x1, y0, y1] = NAILS[s.key], mh = m.naturalHeight / 8; c2.globalAlpha = al; c2.drawImage(m, 0, color * mh, m.naturalWidth, mh, x + x0 * w, y + y0 * h, (x1 - x0) * w, (y1 - y0) * h); c2.globalAlpha = 1; }
     return more;
@@ -132,7 +206,7 @@ const layout = () => {
   const w = Math.round(cw * d), h = Math.round(ch * d); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } W = w; H = h;
   set = open(W / H < .8 ? 'p' : 'l');
   const top = document.getElementById('tour').getBoundingClientRect().top + scrollY, vh = innerHeight, narrow = innerWidth <= 760;
-  marks = steps.map((s, i) => { const r = s.getBoundingClientRect(), c = s.querySelector('.card')?.getBoundingClientRect(); return i === 0 ? top : i === steps.length - 1 ? r.bottom + scrollY - vh : (c ? c.top + c.height / 2 : r.top + r.height / 2) + scrollY - vh * (narrow ? .7 : .5); });
+  marks = steps.map((s, i) => { const r = s.getBoundingClientRect(), c = s.querySelector('.card')?.getBoundingClientRect(); return i === 0 ? top : i === steps.length - 1 ? r.bottom + scrollY - vh : narrow && s.matches('.music') ? c.top + scrollY - vh * .36 : (c ? c.top + c.height / 2 : r.top + r.height / 2) + scrollY - vh * (narrow ? .7 : .5); });
   read(); if (cur >= 0) draw();
 };
 let rest = 0;
@@ -142,8 +216,8 @@ const read = () => {
   clearTimeout(rest); rest = setTimeout(settle, 140);
   let i = 0; while (i < marks.length - 2 && scrollY > marks[i + 1]) i++;
   const f = clamp((scrollY - marks[i]) / (marks[i + 1] - marks[i]), 0, 1);
-  goal = i + (i < 2 ? f : f * .45 + ease(f) * .55);   // nán lại ở các trạm có chữ
-  if (calm.matches) goal = Math.round(goal);
+  const a = STOPS[i], b = STOPS[i + 1];
+  goal = calm.matches ? f < .5 ? a : b : a + (b - a) * (i < 2 ? f : f * .45 + ease(f) * .55);   // nán lại ở các trạm có chữ
   wake();
 };
 const tick = now => {

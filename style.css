@@ -14,6 +14,8 @@ header{position:fixed;z-index:5;inset:0 0 auto;display:flex;align-items:center;g
 .logo{margin-right:auto;flex:none}.logo img{display:block;width:auto;height:52px}
 nav{display:flex;gap:22px}nav a{text-decoration:none;padding:10px 0}nav a:hover{text-decoration:underline}
 header .btn{min-height:44px}
+#mute{display:grid;place-items:center;flex:none;width:44px;height:44px;padding:0;border:0;border-radius:50%;background:#ffffff24;color:var(--blush);cursor:pointer}#mute[hidden]{display:none}#mute:hover{background:#ffffff3d}
+#mute .son,#mute.on .soff{display:none}#mute.on .son{display:inline}
 
 .tour{position:relative;background:linear-gradient(#ffd9c4,#f7b3bf)}
 .stage{position:sticky;top:0;height:100vh;height:100lvh;overflow:hidden}
@@ -23,9 +25,12 @@ header .btn{min-height:44px}
 .step.hero{height:100vh;height:100svh;align-items:flex-end;padding-bottom:9vh}
 .step.quiet{height:75vh}
 .step.right{justify-content:flex-end}
+.step.music{height:130vh;overflow-anchor:none}
 .step.last{height:100vh;height:100svh;margin-top:30vh;align-items:flex-end;padding-bottom:7vh}
 .card{pointer-events:auto;width:min(410px,100%);padding:26px 28px 28px;border-radius:26px;background:var(--wine);color:var(--blush)}
 .card p:last-child{margin:0}
+/* Video nhạc thế chỗ dòng chữ trong thẻ khi phát. YouTube yêu cầu khung tối thiểu 200 x 200 và không bị che */
+#tv{height:231px;margin:0 -28px 20px;background:#000}#tv[hidden],.radio .music p{display:none}#tv iframe{display:block;border:0}
 .swatches{display:grid;grid-template-columns:repeat(8,1fr);gap:8px;margin:14px 0 16px}
 .swatches label{position:relative;display:block;height:56px;border-radius:50% 50% 46% 46%/64% 64% 36% 36%;background:var(--c);cursor:pointer;box-shadow:inset 5px 0 0 -2px #ffffff40}
 .swatches input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
@@ -73,11 +78,13 @@ footer{display:flex;justify-content:space-between;align-items:center;padding:20p
   .grid figure{padding:24px 12px 20px}.grid h3{font-size:21px}
   .step{align-items:flex-end;height:150vh;padding-bottom:34vh}
   .step.hero,.step.last{padding-bottom:28px}
+  .step.music{align-items:flex-start;padding:50vh max(16px,6vw) 0}.music .card{padding:16px 22px 18px}.music h2{font-size:28px}#tv{height:max(200px,49.5vw);margin:0 -22px 16px}
   .card{width:100%;padding:20px 22px 22px;border-radius:22px}.card p{font-size:16px}
   .swatches{grid-template-columns:repeat(8,1fr);gap:7px}.swatches label{height:46px}
 }
-@media(max-width:400px){form{grid-template-columns:minmax(0,1fr)}}
-@media(min-width:761px) and (max-width:1100px){.card{width:320px;padding:22px 24px 24px}.card h2{font-size:32px}.swatches{gap:6px}.swatches label{height:48px}}
+@media(max-width:400px){form{grid-template-columns:minmax(0,1fr)}header{gap:12px}}
+@media(max-width:360px){header .btn{padding:8px 14px}.logo img{height:44px}}
+@media(min-width:761px) and (max-width:1100px){.card{width:320px;padding:22px 24px 24px}#tv{height:200px;margin-inline:-24px}.card h2{font-size:32px}.swatches{gap:6px}.swatches label{height:48px}}
 
 /* Lịch Tết */
 .red{background:#b80f2e;color:#fff}

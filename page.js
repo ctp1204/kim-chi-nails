@@ -64,6 +64,36 @@ document.addEventListener('click', e => {
   glide(el, false, () => { if (!el.hasAttribute('tabindex')) { el.tabIndex = -1; el.style.outline = 'none'; } el.focus({preventScroll: true}); });   // để phím Tab đi tiếp từ mục vừa tới
 });
 
+// ---------- Nhạc xuân ----------
+// Phát video YouTube ngay trong thẻ. Muốn đổi bài: thay mã video, là phần sau "v=" trong đường dẫn YouTube, rồi sửa tên bài trong index.html. Chỉ tải YouTube khi khách bấm
+const SONG = 'uZrgNnSWN5s', song = $('song'), mute = $('mute'), tv = $('tv');
+let player = null, singing = false, resume = false, late = 0;
+const show = on => { tv.hidden = !on; document.body.classList.toggle('radio', on); };
+const sung = on => {
+  clearTimeout(late); singing = on; song.textContent = on ? 'Tắt nhạc' : 'Bật nhạc xuân'; mute.hidden = false; mute.classList.toggle('on', on); mute.setAttribute('aria-label', on ? 'Tắt nhạc' : 'Bật nhạc xuân');
+  dispatchEvent(new CustomEvent('songchange', {detail: on}));
+};
+const stop = () => { player?.pauseVideo?.(); show(false); sung(false); };
+const flop = () => { player?.destroy?.(); player = null; show(false); sung(false); song.textContent = 'Chưa phát được, bấm lại nhé'; };
+const tuneIn = () => {
+  const box = document.createElement('div'); tv.replaceChildren(box);
+  player = new YT.Player(box, {host: 'https://www.youtube-nocookie.com', videoId: SONG, width: '100%', height: '100%', playerVars: {playsinline: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, rel: 0, hl: 'vi'}, events: {
+    onReady: () => { player.getIframe().title = 'Video bài hát đang phát'; player.setVolume(60); if (!tv.hidden) player.playVideo(); },
+    onStateChange: e => { if (e.data === 1) tv.hidden ? player.pauseVideo() : sung(true); else if (e.data === 0) { player.seekTo(0); player.playVideo(); } else if (e.data === 2 && singing) sung(false); },
+    onError: flop
+  }});
+};
+const play = () => {
+  show(true); song.textContent = 'Đang mở nhạc…'; clearTimeout(late); late = setTimeout(() => { song.textContent = 'Bấm ▶ trong khung video'; }, 6000);   // có điện thoại chỉ cho phát khi bấm thẳng vào video
+  if (player) return player.playVideo?.();
+  if (window.YT?.Player) return tuneIn();
+  player = {}; window.onYouTubeIframeAPIReady = tuneIn;
+  const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = flop; document.head.append(s);
+};
+for (const b of [song, mute]) b.addEventListener('click', () => singing ? stop() : play());
+// Khách chuyển sang thẻ khác hoặc tắt màn hình thì ngừng, quay lại thì phát tiếp
+document.addEventListener('visibilitychange', () => { if (document.hidden) { resume = singing; if (singing) player.pauseVideo(); } else if (resume) { resume = false; player.playVideo(); } });
+
 // ---------- Chọn màu ----------
 $('swatches').innerHTML = COLORS.map(([n, c], i) => `<label style="--c:${c}" title="${n}"><input type="radio" name="mauson" id="mau-${i}" value="${i}" aria-label="${n}"${i ? '' : ' checked'}></label>`).join('');
 const pick = i => {
