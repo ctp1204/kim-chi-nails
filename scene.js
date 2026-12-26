@@ -179,7 +179,7 @@ const lampAt = (s, c, f, to, h) => {   // m1: một mét dài bao nhiêu điểm
 const SCREEN = [[0.7, 1.753, -10.571], [1.525, 1.753, -10.335], [1.503, 1.201, -10.26], [0.679, 1.201, -10.496]];   // bốn góc màn hình: trên trái, trên phải, dưới phải, dưới trái
 const SIGN = [[-.35, .93, -9.87], [.35, .93, -9.87], [-.35, .689, -9.87], [.35, .689, -9.87]];                          // bốn góc logo ở mặt trước quầy
 const CLEAR = {l: 87, p: 70};                          // từ khung này trở đi không còn gì che màn hình
-let nook = {k: 1, x: 0, y: 0, low: 0};                 // chỗ đặt hình khi dừng trước MacBook: phóng to mấy lần, lệch bao nhiêu, mép dưới của MacBook
+let nook = {k: 1, x: 0, y: 0, low: 0};                 // chỗ đặt hình khi dừng trước MacBook: phóng to mấy lần, lệch bao nhiêu, mép dưới màn hình của MacBook
 const pin = (w, h, [[a, b], [c, d], [e, f], [g, i]]) => {   // ma trận CSS dán hình chữ nhật w x h vào bốn điểm
   const x1 = c - e, x2 = g - e, x3 = a - c + e - g, y1 = d - f, y2 = i - f, y3 = b - d + f - i, D = x1 * y2 - x2 * y1, p = (x3 * y2 - x2 * y3) / D, q = (x1 * y3 - x3 * y1) / D;
   return `matrix3d(${[(c - a + p * c) / w, (d - b + p * d) / w, 0, p / w, (g - a + q * g) / h, (i - b + q * i) / h, 0, q / h, 0, 0, 1, 0, a, b, 0, 1]})`;
@@ -196,7 +196,7 @@ const nookAt = (s, d) => {
   const l = Math.min(...X), r = Math.max(...X), t = Math.min(...Y), b = Math.max(...Y), rim = t - (b - t) * .02, fit = s.tall ? 9 : (H - top - 10 * d) / (Math.max(...n.map(v => v[1])) - rim);   // rim: mép trên của máy. fit: phóng tới mức này thì logo vẫn nằm trọn trong màn hình
   const k = Math.min(Math.max(1, 245 * d / (b - t), Math.min(1.25, fit)), .94 * W / (r - l)), side = s.tall ? 0 : 12 * d - k * Math.min(...n.map(v => v[0]));
   const x = clamp(Math.max(W * (s.tall ? .5 : .6) - k * (l + r) / 2, s.tall ? -1e9 : side), W - k * w, 0), y = clamp(top - k * rim, H - k * h, 0);
-  return {k, x, y, low: (y + k * b + k * (b - t) * .44) / d};
+  return {k, x, y, low: (y + k * b + k * (b - t) * .06) / d};
 };
 
 const liveTick = now => { liveRaf = 0; if (!(spots || lit.length) || scrollY > marks[marks.length - 1] + innerHeight * 1.1) return; if (now - liveLast > 30) { liveLast = now; if (spots) puff(now / 1000); if (lit.length) blink(now / 1000); } liveRaf = requestAnimationFrame(liveTick); };
@@ -240,7 +240,7 @@ const layout = () => {
   const w = Math.round(cw * d), h = Math.round(ch * d); if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; } W = w; H = h;
   set = open(W / H < .8 ? 'p' : 'l'); nook = nookAt(set, W / cw);
   const top = document.getElementById('tour').getBoundingClientRect().top + scrollY, vh = innerHeight, narrow = innerWidth <= 760;
-  marks = steps.map((s, i) => { const r = s.getBoundingClientRect(), c = s.querySelector('.card')?.getBoundingClientRect(); return i === 0 ? top : i === steps.length - 1 ? r.bottom + scrollY - vh : narrow && s.matches('.music') ? c.top + scrollY - Math.max(vh - c.height - 16, nook.low) : (c ? c.top + c.height / 2 : r.top + r.height / 2) + scrollY - vh * (narrow ? .7 : s.matches('.right') ? .8 : .5); });   // .right: thẻ nằm thấp để không che bàn thờ Ông Địa
+  marks = steps.map((s, i) => { const r = s.getBoundingClientRect(), c = s.querySelector('.card')?.getBoundingClientRect(); return i === 0 ? top : i === steps.length - 1 ? r.bottom + scrollY - vh : narrow && s.matches('.music') ? c.top + scrollY - Math.max(vh - 62 - c.height - 14, nook.low) : (c ? c.top + c.height / 2 : r.top + r.height / 2) + scrollY - vh * (narrow ? .7 : s.matches('.right') ? .8 : .5); });   // .right: thẻ nằm thấp để không che bàn thờ Ông Địa. 62: thanh Gọi và Zalo ở đáy trên điện thoại
   read(); if (cur >= 0) draw();
 };
 let rest = 0;
